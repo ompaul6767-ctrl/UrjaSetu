@@ -40,14 +40,24 @@ export default function Landing() {
 
   useEffect(() => {
     let active = true;
-    api
-      .get('/health')
-      .then(({ data }) => {
+    const checkHealth = async () => {
+      try {
+        const { data } = await api.get('/health');
         if (active) setHealth(data);
-      })
-      .catch(() => {
-        if (active) setHealth({ status: 'offline' });
-      });
+      } catch {
+        // Retry once after 3s in case Render free instance is waking from cold start
+        setTimeout(async () => {
+          if (!active) return;
+          try {
+            const { data } = await api.get('/health');
+            if (active) setHealth(data);
+          } catch {
+            if (active) setHealth({ status: 'offline' });
+          }
+        }, 3000);
+      }
+    };
+    checkHealth();
     return () => {
       active = false;
     };
