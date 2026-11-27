@@ -1,15 +1,17 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Activity,
   Edit3,
+  Gauge,
   Loader2,
   Plus,
-  Send,
-  Sparkles,
+  Scale,
   Trash2,
 } from 'lucide-react';
 import api from '../api/axios';
-import Alert from '../components/Alert';
+import AlertsCopilotPanel from '../components/AlertsCopilotPanel';
 import PlantModal from '../components/PlantModal';
+import StatCard from '../components/StatCard';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../context/AuthContext';
 import { SOURCE_META, STATUS_META } from '../utils/energyTheme';
@@ -19,38 +21,75 @@ export default function Workspace() {
   const { showToast } = useToast();
   const canManagePlants = user?.role === 'manager' || user?.role === 'admin';
 
-  const [plants, setPlants] = useState([]);
-  const [loadingPlants, setLoadingPlants] = useState(true);
+  const [overview, setOverview] = useState(null);
+  const [alerts, setAlerts] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingPlant, setEditingPlant] = useState(null);
 
-  const [prompt, setPrompt] = useState(
-    'Summarize how Hydro and Biomass units stabilize evening solar ramps in a hybrid renewable grid.'
-  );
-  const [jsonMode, setJsonMode] = useState(false);
-  const [aiLoading, setAiLoading] = useState(false);
-  const [aiError, setAiError] = useState('');
-  const [aiResult, setAiResult] = useState(null);
-
-  const loadPlants = useCallback(async () => {
-    setLoadingPlants(true);
+  const loadWorkspaceData = useCallback(async () => {
+    setLoading(true);
     try {
-      const { data } = await api.get('/plants');
-      setPlants(data.plants || []);
+      const [overviewRes, alertsRes] = await Promise.all([
+        api.get('/telemetry/overview'),
+        api.get('/alerts'),
+      ]);
+      setOverview(overviewRes.data);
+      setAlerts(alertsRes.data.alerts || []);
     } catch (err) {
       showToast({
         variant: 'error',
         title: 'Load failed',
-        message: err.response?.data?.message || 'Failed to fetch plant fleet.',
+        message: err.response?.data?.message || 'Failed to load fleet & grid data.',
       });
     } finally {
-      setLoadingPlants(false);
+      setLoading(false);
     }
   }, [showToast]);
 
   useEffect(() => {
-    loadPlants();
-  }, [loadPlants]);
+    loadWorkspaceData();
+  }, [loadWorkspaceData]);
+
+  const plants = overview?.plants || [];
+  const kpis = overview?.kpis || {
+    totalOutputMW: 0,
+    totalCapacityMW: 0,
+    demandMW: 0,
+    netBalanceMW: 0,
+    balanceStatus: 'Balanced',
+    reserveMarginPercent: 0,
+    fleetEfficiencyPercent: 0,
+    gridFrequencyHz: 50.0,
+  };
+
+  const sourceBreakdown = useMemo(() => {
+    const groups = {};
+    for (const plant of plants) {
+      if (!groups[plant.type]) {
+        groups[plant.type] = {
+          type: plant.type,
+          units: 0,
+          ratedMW: 0,
+          outputMW: 0,
+          effSum: 0,
+        };
+      }
+      groups[plant.type].units += 1;
+      groups[plant.type].ratedMW += plant.ratedCapacityMW || 0;
+      groups[plant.type].outputMW += plant.currentOutputMW || 0;
+      groups[plant.type].effSum += plant.efficiencyPercent || 0;
+    }
+
+    return Object.values(groups).map((g) => ({
+      ...g,
+      ratedMW: Math.round(g.ratedMW * 100) / 100,
+      outputMW: Math.round(g.outputMW * 100) / 100,
+      capacityFactor:
+        g.ratedMW > 0 ? Math.round((g.outputMW / g.ratedMW) * 100) : 0,
+      avgEfficiency: g.units > 0 ? Math.round(g.effSum / g.units) : 0,
+    }));
+  }, [plants]);
 
   const handleSavePlant = async (payload, plantId) => {
     if (plantId) {
@@ -68,7 +107,7 @@ export default function Workspace() {
         message: `${payload.name} added to grid.`,
       });
     }
-    await loadPlants();
+    await loadWorkspaceData();
   };
 
   const handleDeletePlant = async (plant) => {
@@ -79,7 +118,7 @@ export default function Workspace() {
         title: 'Unit removed',
         message: `${plant.name} decommissioned.`,
       });
-      await loadPlants();
+      await loadWorkspaceData();
     } catch (err) {
       showToast({
         variant: 'error',
@@ -89,36 +128,15 @@ export default function Workspace() {
     }
   };
 
-  const handleRunTest = async (e) => {
-    e.preventDefault();
-    setAiError('');
-    setAiLoading(true);
-    try {
-      const { data } = await api.post('/ai/test', { prompt, jsonMode });
-      setAiResult(data);
-    } catch (err) {
-      setAiError(
-        err.response?.data?.message ||
-          'Failed to invoke /api/ai/test. Verify GEMINI_API_KEY in server/.env.'
-      );
-    } finally {
-      setAiLoading(false);
-    }
-  };
-
   return (
     <div className="space-y-8">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-white">
-            Fleet Registry & AI Lab
+            Fleet Registry & Grid Balance
           </h1>
           <p className="mt-1 text-sm text-slate-400">
-            Manage renewable plant assets (Manager role) and test{' '}
-            <code className="rounded bg-slate-800 px-1.5 py-0.5 text-xs text-emerald-300">
-              @google/genai
-            </code>{' '}
-            endpoints directly.
+            Source-wise capacity breakdown, supply vs demand balance, and AI Grid Dispatch Copilot.
           </p>
         </div>
 
@@ -137,6 +155,102 @@ export default function Workspace() {
         )}
       </div>
 
+      {/* Grid Balance KPIs */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard
+          title="Total Supply vs Load"
+          value={`${kpis.totalOutputMW} MW`}
+          subtitle={`Regional demand: ${kpis.demandMW} MW`}
+          icon={Activity}
+          badge={`${kpis.gridFrequencyHz} Hz`}
+          badgeTone="info"
+        />
+        <StatCard
+          title="Net Grid Balance"
+          value={`${kpis.netBalanceMW >= 0 ? '+' : ''}${kpis.netBalanceMW} MW`}
+          subtitle={`Reserve margin: ${kpis.reserveMarginPercent}%`}
+          icon={Scale}
+          badge={kpis.balanceStatus}
+          badgeTone={
+            kpis.balanceStatus === 'Deficit'
+              ? 'danger'
+              : kpis.balanceStatus === 'Surplus'
+              ? 'info'
+              : 'success'
+          }
+        />
+        <StatCard
+          title="Fleet Efficiency"
+          value={`${kpis.fleetEfficiencyPercent}%`}
+          subtitle="Active generating units"
+          icon={Gauge}
+          badge={kpis.fleetEfficiencyPercent >= 75 ? 'Healthy' : 'Monitor'}
+          badgeTone={kpis.fleetEfficiencyPercent >= 75 ? 'success' : 'warning'}
+        />
+        <StatCard
+          title="Installed Capacity"
+          value={`${kpis.totalCapacityMW} MW`}
+          subtitle={`Across ${plants.length} stations`}
+          icon={Activity}
+          badge="RS-02 Fleet"
+          badgeTone="neutral"
+        />
+      </div>
+
+      {/* Source-wise Capacity & Efficiency Matrix */}
+      <section className="rounded-2xl border border-slate-800/80 bg-slate-900/60 p-5">
+        <h2 className="text-base font-semibold text-white">
+          Source-Wise Output & Capacity Factor
+        </h2>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {sourceBreakdown.map((item) => {
+            const meta = SOURCE_META[item.type] || SOURCE_META.solar;
+            const Icon = meta.icon;
+            return (
+              <div
+                key={item.type}
+                className="rounded-xl border border-slate-800 bg-slate-950/70 p-4"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Icon className={`h-4 w-4 ${meta.iconClass}`} />
+                    <span className="text-sm font-semibold text-white">
+                      {meta.label}
+                    </span>
+                  </div>
+                  <span className="text-xs text-slate-400">
+                    {item.units} unit{item.units > 1 ? 's' : ''}
+                  </span>
+                </div>
+
+                <div className="mt-3 flex items-baseline justify-between">
+                  <span className="font-mono text-lg font-bold text-white">
+                    {item.outputMW} MW
+                  </span>
+                  <span className="font-mono text-xs text-slate-400">
+                    / {item.ratedMW} MW ({item.capacityFactor}%)
+                  </span>
+                </div>
+
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                  <div
+                    className={`h-full rounded-full ${meta.barClass}`}
+                    style={{ width: `${Math.min(100, item.capacityFactor)}%` }}
+                  />
+                </div>
+
+                <p className="mt-2 text-xs text-slate-400">
+                  Avg Efficiency:{' '}
+                  <span className="font-mono text-slate-200">
+                    {item.avgEfficiency}%
+                  </span>
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
       {/* Fleet Table */}
       <section className="overflow-hidden rounded-2xl border border-slate-800/80 bg-slate-900/60">
         <div className="border-b border-slate-800/80 px-5 py-4">
@@ -145,7 +259,7 @@ export default function Workspace() {
           </h2>
         </div>
 
-        {loadingPlants ? (
+        {loading ? (
           <div className="flex items-center justify-center py-12 text-sm text-slate-400">
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             Loading fleet...
@@ -161,7 +275,9 @@ export default function Workspace() {
                   <th className="px-4 py-3">Output / Rated</th>
                   <th className="px-4 py-3">Efficiency</th>
                   <th className="px-4 py-3">Status</th>
-                  {canManagePlants && <th className="px-5 py-3 text-right">Actions</th>}
+                  {canManagePlants && (
+                    <th className="px-5 py-3 text-right">Actions</th>
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/70">
@@ -230,64 +346,11 @@ export default function Workspace() {
         )}
       </section>
 
-      {/* Gemini Sandbox */}
-      <section className="rounded-2xl border border-slate-800/80 bg-slate-900/60 p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-indigo-400" />
-            <h2 className="text-base font-semibold text-white">
-              Gemini Prompt Sandbox (/api/ai/test)
-            </h2>
-          </div>
-
-          <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-300">
-            <input
-              type="checkbox"
-              checked={jsonMode}
-              onChange={(e) => setJsonMode(e.target.checked)}
-              className="h-4 w-4 rounded border-slate-700 bg-slate-950 text-indigo-600"
-            />
-            <span>Structured JSON</span>
-          </label>
-        </div>
-
-        <Alert
-          variant="error"
-          message={aiError}
-          onDismiss={() => setAiError('')}
-          className="mt-4"
-        />
-
-        <form onSubmit={handleRunTest} className="mt-4 space-y-4">
-          <textarea
-            rows={3}
-            required
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            className="w-full rounded-xl border border-slate-800 bg-slate-950 p-3.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
-          />
-          <button
-            type="submit"
-            disabled={aiLoading}
-            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-60"
-          >
-            {aiLoading ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Send className="h-4 w-4" />
-            )}
-            <span>{aiLoading ? 'Generating...' : 'Run Prompt'}</span>
-          </button>
-        </form>
-
-        {aiResult && (
-          <pre className="mt-5 max-h-64 overflow-auto whitespace-pre-wrap rounded-xl border border-slate-800 bg-slate-950 p-4 text-xs text-slate-200">
-            {typeof aiResult.output === 'string'
-              ? aiResult.output
-              : JSON.stringify(aiResult.output, null, 2)}
-          </pre>
-        )}
-      </section>
+      {/* Live Alerts & AI Grid Operations Copilot */}
+      <AlertsCopilotPanel
+        alerts={alerts}
+        onAlertsUpdated={loadWorkspaceData}
+      />
 
       <PlantModal
         isOpen={modalOpen}

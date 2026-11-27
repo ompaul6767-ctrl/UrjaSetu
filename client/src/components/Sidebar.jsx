@@ -9,7 +9,7 @@ import {
 
 const NAV_ITEMS = [
   { to: '/dashboard', label: 'Control Room', icon: LayoutDashboard, end: true },
-  { to: '/workspace', label: 'Fleet & AI Lab', icon: Sparkles },
+  { to: '/workspace', label: 'Fleet & Grid Balance', icon: Sparkles },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
