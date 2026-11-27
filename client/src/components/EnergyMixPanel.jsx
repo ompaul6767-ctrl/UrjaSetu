@@ -82,7 +82,7 @@ export default function EnergyMixPanel({ energyMix = [], plants = [] }) {
         <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
           Unit Efficiency
         </p>
-        {plants.slice(0, 6).map((plant) => {
+        {plants.map((plant) => {
           const meta = SOURCE_META[plant.type] || SOURCE_META.solar;
           const eff = Math.round(plant.efficiencyPercent || 0);
           return (

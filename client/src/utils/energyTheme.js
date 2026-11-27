@@ -1,4 +1,4 @@
-import { Droplets, Flame, Sun, Wind } from 'lucide-react';
+import { BatteryCharging, Droplets, Flame, Sun, ThermometerSun, Wind } from 'lucide-react';
 
 export const SOURCE_META = {
   solar: {
@@ -32,6 +32,22 @@ export const SOURCE_META = {
     badgeClass: 'border-violet-500/30 bg-violet-500/15 text-violet-300',
     barClass: 'bg-violet-400',
     iconClass: 'text-violet-400',
+  },
+  geothermal: {
+    label: 'Geothermal',
+    color: '#f43f5e',
+    icon: ThermometerSun,
+    badgeClass: 'border-rose-500/30 bg-rose-500/15 text-rose-300',
+    barClass: 'bg-rose-400',
+    iconClass: 'text-rose-400',
+  },
+  other: {
+    label: 'Other Renewable',
+    color: '#14b8a6',
+    icon: BatteryCharging,
+    badgeClass: 'border-teal-500/30 bg-teal-500/15 text-teal-300',
+    barClass: 'bg-teal-400',
+    iconClass: 'text-teal-400',
   },
 };
 

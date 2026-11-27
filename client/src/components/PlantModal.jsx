@@ -115,6 +115,8 @@ export default function PlantModal({ isOpen, plant, onClose, onSave }) {
                 <option value="wind">Wind</option>
                 <option value="hydro">Hydro</option>
                 <option value="biomass">Biomass</option>
+                <option value="geothermal">Geothermal</option>
+                <option value="other">Other Renewable</option>
               </select>
             </div>
 
