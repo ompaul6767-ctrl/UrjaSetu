@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Loader2, UserPlus, Eye, EyeOff } from 'lucide-react';
-import Alert from './Alert';
+import Alert from '../components/Alert';
 import { useAuth } from '../context/AuthContext';
-import { useToast } from './Toast';
+import { useToast } from '../components/Toast';
 
 export default function RegisterForm({ onSuccess, onSwitchMode }) {
   const { register } = useAuth();
