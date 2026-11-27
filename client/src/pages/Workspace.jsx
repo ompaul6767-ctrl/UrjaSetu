@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useOutletContext } from 'react-router-dom';
 import {
   Activity,
   Edit3,
@@ -20,6 +21,7 @@ import { useAuth } from '../context/AuthContext';
 import { SOURCE_META, STATUS_META } from '../utils/energyTheme';
 
 export default function Workspace() {
+  const { setGridStatus } = useOutletContext();
   const { user } = useAuth();
   const { showToast } = useToast();
   const canManagePlants = user?.role === 'manager' || user?.role === 'admin';
@@ -66,6 +68,14 @@ export default function Workspace() {
     fleetEfficiencyPercent: 0,
     gridFrequencyHz: 50.0,
   };
+
+  useEffect(() => {
+    if (!overview) return;
+    setGridStatus({
+      frequencyHz: kpis.gridFrequencyHz,
+      lastSync: new Date(),
+    });
+  }, [kpis.gridFrequencyHz, overview, setGridStatus]);
 
   const sourceBreakdown = useMemo(() => {
     const groups = {};
@@ -193,7 +203,10 @@ export default function Workspace() {
       </div>
 
       {/* Grid Balance KPIs */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div
+        id="fleet-grid-balance"
+        className="grid scroll-mt-20 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+      >
         <StatCard
           title="Total Supply vs Load"
           value={`${kpis.totalOutputMW} MW`}

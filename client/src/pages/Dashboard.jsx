@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useOutletContext } from 'react-router-dom';
 import {
   Activity,
   AlertTriangle,
@@ -22,11 +23,12 @@ import GenerationChart from '../components/GenerationChart';
 import ManualReadingModal from '../components/ManualReadingModal';
 import PlantCard from '../components/PlantCard';
 import PlantModal from '../components/PlantModal';
-import StatCard from '../components/StatCard';
+import KpiCard from '../components/dashboard/KpiCard';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../context/AuthContext';
 
 export default function Dashboard() {
+  const { setGridStatus } = useOutletContext();
   const { user } = useAuth();
   const { showToast } = useToast();
 
@@ -206,6 +208,22 @@ export default function Dashboard() {
     reserveMarginPercent: 0,
   };
 
+  useEffect(() => {
+    if (!overview) return;
+    setGridStatus({
+      frequencyHz: kpis.gridFrequencyHz,
+      lastSync: new Date(),
+    });
+  }, [kpis.gridFrequencyHz, overview, setGridStatus]);
+
+  const alertSeverities = alerts.map((alert) => alert.severity);
+  const balanceTone =
+    kpis.balanceStatus === 'Deficit'
+      ? 'danger'
+      : kpis.balanceStatus === 'Surplus'
+      ? 'info'
+      : 'good';
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -323,6 +341,91 @@ export default function Dashboard() {
 
       <Alert variant="error" message={error} onDismiss={() => setError('')} />
 
+      <div className="grid items-stretch grid-cols-2 gap-3 max-[379px]:grid-cols-1 sm:gap-4 md:grid-cols-3 xl:grid-cols-6">
+        <KpiCard
+          label="Total Live Output"
+          value={kpis.totalOutputMW}
+          unit="MW"
+          icon={Activity}
+          tone="good"
+          chip={`${kpis.capacityUtilizationPercent}% cap`}
+          chipTone="good"
+          subtext={`of ${kpis.totalCapacityMW} MW rated`}
+          progress={{ value: kpis.capacityUtilizationPercent }}
+          loading={loading && !overview}
+        />
+        <KpiCard
+          label="Grid Balance"
+          value={`${kpis.netBalanceMW >= 0 ? '+' : ''}${kpis.netBalanceMW}`}
+          unit="MW"
+          icon={Scale}
+          tone={balanceTone}
+          chip={kpis.balanceStatus}
+          chipTone={balanceTone}
+          subtext={`Demand: ${kpis.demandMW} MW`}
+          progress={{
+            type: 'balance',
+            value: kpis.netBalanceMW,
+            reference: kpis.demandMW,
+          }}
+          loading={loading && !overview}
+        />
+        <KpiCard
+          label="Fleet Efficiency"
+          value={kpis.fleetEfficiencyPercent}
+          unit="%"
+          icon={Gauge}
+          tone={kpis.fleetEfficiencyPercent >= 75 ? 'good' : 'warning'}
+          chip={kpis.fleetEfficiencyPercent >= 75 ? 'Nominal' : 'Degraded'}
+          chipTone={kpis.fleetEfficiencyPercent >= 75 ? 'info' : 'warning'}
+          subtext="Avg active conversion"
+          progress={{ value: kpis.fleetEfficiencyPercent }}
+          loading={loading && !overview}
+        />
+        <KpiCard
+          label="Sources Online"
+          value={`${kpis.activeSourcesOnline} / ${kpis.totalSources}`}
+          icon={Server}
+          tone={kpis.activeSourcesOnline === kpis.totalSources ? 'good' : 'danger'}
+          chip={
+            kpis.activeSourcesOnline === kpis.totalSources
+              ? 'All Healthy'
+              : 'Attention'
+          }
+          chipTone={kpis.activeSourcesOnline === kpis.totalSources ? 'good' : 'danger'}
+          subtext="Synchronized units"
+          progress={{
+            value:
+              kpis.totalSources > 0
+                ? (kpis.activeSourcesOnline / kpis.totalSources) * 100
+                : 0,
+          }}
+          loading={loading && !overview}
+        />
+        <KpiCard
+          label="Active Alerts"
+          value={kpis.activeAlertsCount}
+          icon={AlertTriangle}
+          tone={kpis.activeAlertsCount === 0 ? 'good' : 'warning'}
+          chip={kpis.activeAlertsCount === 0 ? 'Clear' : 'Action Req'}
+          chipTone={kpis.activeAlertsCount === 0 ? 'good' : 'warning'}
+          subtext="Open anomalies"
+          progress={{ type: 'dots', dots: alertSeverities }}
+          loading={loading && !overview}
+        />
+        <KpiCard
+          label="Est. CO₂ Offset"
+          value={kpis.estimatedCO2SavedTonsDay}
+          unit="t"
+          icon={Leaf}
+          tone="good"
+          chip="Clean Dispatch"
+          chipTone="good"
+          subtext="Metric tons / day"
+          loading={loading && !overview}
+        />
+      </div>
+
       {loading && !overview ? (
         <div className="flex items-center justify-center rounded-2xl border border-slate-800 bg-slate-900/50 py-20 text-slate-300">
           <Loader2 className="mr-3 h-5 w-5 animate-spin text-emerald-400" />
@@ -330,72 +433,6 @@ export default function Dashboard() {
         </div>
       ) : (
         <>
-          {/* Top KPI Bar */}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-            <StatCard
-              title="Total Live Output"
-              value={`${kpis.totalOutputMW} MW`}
-              subtitle={`of ${kpis.totalCapacityMW} MW rated`}
-              icon={Activity}
-              badge={`${kpis.capacityUtilizationPercent}% cap`}
-              badgeTone="success"
-            />
-            <StatCard
-              title="Grid Balance"
-              value={`${kpis.netBalanceMW >= 0 ? '+' : ''}${kpis.netBalanceMW} MW`}
-              subtitle={`Demand: ${kpis.demandMW} MW`}
-              icon={Scale}
-              badge={kpis.balanceStatus}
-              badgeTone={
-                kpis.balanceStatus === 'Deficit'
-                  ? 'danger'
-                  : kpis.balanceStatus === 'Surplus'
-                  ? 'info'
-                  : 'success'
-              }
-            />
-            <StatCard
-              title="Fleet Efficiency"
-              value={`${kpis.fleetEfficiencyPercent}%`}
-              subtitle="Avg active conversion"
-              icon={Gauge}
-              badge={kpis.fleetEfficiencyPercent >= 75 ? 'Nominal' : 'Degraded'}
-              badgeTone={kpis.fleetEfficiencyPercent >= 75 ? 'info' : 'warning'}
-            />
-            <StatCard
-              title="Sources Online"
-              value={`${kpis.activeSourcesOnline} / ${kpis.totalSources}`}
-              subtitle="Synchronized units"
-              icon={Server}
-              badge={
-                kpis.activeSourcesOnline === kpis.totalSources
-                  ? 'All Healthy'
-                  : 'Attention'
-              }
-              badgeTone={
-                kpis.activeSourcesOnline === kpis.totalSources
-                  ? 'success'
-                  : 'danger'
-              }
-            />
-            <StatCard
-              title="Active Alerts"
-              value={kpis.activeAlertsCount}
-              subtitle="Open anomalies"
-              icon={AlertTriangle}
-              badge={kpis.activeAlertsCount === 0 ? 'Clear' : 'Action Req'}
-              badgeTone={kpis.activeAlertsCount === 0 ? 'success' : 'warning'}
-            />
-            <StatCard
-              title="Est. CO₂ Offset"
-              value={`${kpis.estimatedCO2SavedTonsDay} t`}
-              subtitle="Metric tons / day"
-              icon={Leaf}
-              badge="Clean Dispatch"
-              badgeTone="success"
-            />
-          </div>
-
           {/* Unified Generation Chart + Energy Mix Donut */}
           <div className="grid gap-6 lg:grid-cols-12">
             <div className="lg:col-span-8">

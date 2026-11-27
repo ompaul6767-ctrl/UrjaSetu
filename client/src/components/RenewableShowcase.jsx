@@ -28,7 +28,7 @@ const SOURCES = [
     reveal: 'solar',
     title: 'Solar Energy',
     tagline: 'Harnessing the Power of the Sun',
-    image: '/images/solar.jpg',
+    image: '/images/solar.jpeg',
     alt: 'Solar panels representing renewable solar energy',
     icon: Sun,
     paragraph:
@@ -41,7 +41,7 @@ const SOURCES = [
     reveal: 'wind',
     title: 'Wind Energy',
     tagline: 'Turning Nature into Power',
-    image: '/images/wind.jpg',
+    image: '/images/wind.jpeg',
     alt: 'Wind turbines representing renewable wind energy',
     icon: Wind,
     paragraph:
@@ -54,7 +54,7 @@ const SOURCES = [
     reveal: 'hydro',
     title: 'Hydro Energy',
     tagline: 'Generating Power from Flowing Water',
-    image: '/images/hydro.jpg',
+    image: '/images/hydro.jpeg',
     alt: 'Hydroelectric flow representing renewable hydro energy',
     icon: Droplets,
     paragraph:
@@ -67,7 +67,7 @@ const SOURCES = [
     reveal: 'biomass',
     title: 'Biomass Energy',
     tagline: 'Transforming Organic Waste into Energy',
-    image: '/images/biomass.jpg',
+    image: '/images/biomass.jpeg',
     alt: 'Organic biomass resources representing renewable biomass energy',
     icon: Leaf,
     paragraph:

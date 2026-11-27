@@ -91,7 +91,7 @@ export default function Landing() {
         onSignInClick={() => openAuth('login')}
         onGetStartedClick={() => openAuth('register')}
       />
-
+       
       <main className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
         <div className="mx-auto max-w-3xl text-center">
           <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-slate-800 bg-slate-900/80 px-3.5 py-1.5 text-xs font-medium text-slate-300">
