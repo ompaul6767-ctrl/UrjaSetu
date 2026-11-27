@@ -6,22 +6,11 @@ import Alert from '../models/Alert.model.js';
 import EnergySource from '../models/EnergySource.model.js';
 import Telemetry from '../models/Telemetry.model.js';
 import User from '../models/User.model.js';
-import { DEFAULT_PLANTS, generate24hHistory } from '../services/telemetry.service.js';
-
-const DEMO_USERS = [
-  {
-    name: 'Arjun Mehta (Grid Operator)',
-    email: 'operator@techforce.dev',
-    password: 'Operator@1234',
-    role: 'operator',
-  },
-  {
-    name: 'Priya Nair (Plant Manager)',
-    email: 'manager@techforce.dev',
-    password: 'Manager@1234',
-    role: 'manager',
-  },
-];
+import {
+  DEFAULT_DEMO_USERS,
+  DEFAULT_PLANTS,
+  generate24hHistory,
+} from '../services/telemetry.service.js';
 
 async function seed() {
   try {
@@ -29,7 +18,7 @@ async function seed() {
 
     // 1. Upsert demo users
     const salt = await bcrypt.genSalt(10);
-    for (const demoUser of DEMO_USERS) {
+    for (const demoUser of DEFAULT_DEMO_USERS) {
       const passwordHash = await bcrypt.hash(demoUser.password, salt);
       await User.findOneAndUpdate(
         { email: demoUser.email },

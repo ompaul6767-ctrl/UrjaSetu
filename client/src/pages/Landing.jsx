@@ -75,7 +75,9 @@ export default function Landing() {
               {isHealthy
                 ? `RS-02 Grid API Online • DB: ${health.database}`
                 : health?.status === 'offline'
-                ? 'Backend Offline (start server on port 5000)'
+                ? import.meta.env.PROD
+                  ? 'Backend Offline — set VITE_API_URL to your Render API'
+                  : 'Backend Offline (start server on port 5000)'
                 : 'Checking Grid API status...'}
             </span>
           </div>

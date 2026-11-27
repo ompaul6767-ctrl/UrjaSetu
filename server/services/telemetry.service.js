@@ -1,7 +1,24 @@
+import bcrypt from 'bcryptjs';
 import Alert from '../models/Alert.model.js';
 import EnergySource from '../models/EnergySource.model.js';
 import Telemetry from '../models/Telemetry.model.js';
+import User from '../models/User.model.js';
 import { AppError } from '../middleware/error.middleware.js';
+
+export const DEFAULT_DEMO_USERS = [
+  {
+    name: 'Arjun Mehta (Grid Operator)',
+    email: 'operator@techforce.dev',
+    password: 'Operator@1234',
+    role: 'operator',
+  },
+  {
+    name: 'Priya Nair (Plant Manager)',
+    email: 'manager@techforce.dev',
+    password: 'Manager@1234',
+    role: 'manager',
+  },
+];
 
 export const DEFAULT_PLANTS = [
   {
@@ -709,9 +726,24 @@ export async function getGridOverview() {
 }
 
 /**
- * Automatically seed plants + 24h telemetry + sample alerts if the EnergySource collection is empty.
+ * Automatically seed demo users, plants, 24h telemetry, and sample alerts on a fresh database.
  */
 export async function ensureInitialDataSeeded() {
+  for (const demo of DEFAULT_DEMO_USERS) {
+    const exists = await User.exists({ email: demo.email });
+    if (!exists) {
+      const salt = await bcrypt.genSalt(10);
+      const passwordHash = await bcrypt.hash(demo.password, salt);
+      await User.create({
+        name: demo.name,
+        email: demo.email,
+        passwordHash,
+        role: demo.role,
+      });
+      console.log(`[Seed] Auto-created demo user: ${demo.email} (${demo.role})`);
+    }
+  }
+
   const count = await EnergySource.countDocuments();
   if (count > 0) return false;
 
