@@ -6,6 +6,7 @@ export default function Navbar({
   onToggleSidebar,
   showSidebarToggle = false,
   onSignInClick,
+  onGetStartedClick,
 }) {
   const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
@@ -87,12 +88,22 @@ export default function Navbar({
                   Sign In
                 </Link>
               )}
-              <Link
-                to="/register"
-                className="rounded-lg bg-emerald-600 px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-emerald-500"
-              >
-                Get Started
-              </Link>
+              {onGetStartedClick ? (
+                <button
+                  type="button"
+                  onClick={onGetStartedClick}
+                  className="rounded-lg bg-emerald-600 px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-emerald-500"
+                >
+                  Get Started
+                </button>
+              ) : (
+                <Link
+                  to="/register"
+                  className="rounded-lg bg-emerald-600 px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-emerald-500"
+                >
+                  Get Started
+                </Link>
+              )}
             </>
           )}
         </nav>
