@@ -9,6 +9,7 @@ import {
   SunMedium,
   Wind,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
 import api from '../api/axios';
 import Navbar from '../components/Navbar';
 import AuthModal from '../components/AuthModal';
@@ -45,6 +46,7 @@ export default function Landing() {
   const navigate = useNavigate();
   const [auth, setAuth] = useState({ open: false, mode: 'login' });
   const [health, setHealth] = useState(null);
+  const [showGridStatus, setShowGridStatus] = useState(false);
 
   const openAuth = (mode) => {
     if (mode === 'login' && isAuthenticated) {
@@ -56,17 +58,40 @@ export default function Landing() {
 
   useEffect(() => {
     let active = true;
+    const timeouts = [];
+    let retryTimeout;
+    const schedule = (callback, delay) => {
+      timeouts.push(window.setTimeout(callback, delay));
+    };
+    const showStatusSequence = () => {
+      setShowGridStatus(true);
+      schedule(() => setShowGridStatus(false), 3000);
+      schedule(() => setShowGridStatus(true), 4000);
+      schedule(() => setShowGridStatus(false), 7000);
+      schedule(() => setShowGridStatus(true), 8000);
+      schedule(() => setShowGridStatus(false), 11000);
+    };
     const checkHealth = async () => {
       try {
         const { data } = await api.get('/health');
-        if (active) setHealth(data);
+        if (active) {
+          setHealth(data);
+          if (data?.status === 'ok' && data?.database === 'connected') {
+            showStatusSequence();
+          }
+        }
       } catch {
         // Retry once after 3s in case Render free instance is waking from cold start
-        setTimeout(async () => {
+        retryTimeout = window.setTimeout(async () => {
           if (!active) return;
           try {
             const { data } = await api.get('/health');
-            if (active) setHealth(data);
+            if (active) {
+              setHealth(data);
+              if (data?.status === 'ok' && data?.database === 'connected') {
+                showStatusSequence();
+              }
+            }
           } catch {
             if (active) setHealth({ status: 'offline' });
           }
@@ -76,10 +101,13 @@ export default function Landing() {
     checkHealth();
     return () => {
       active = false;
+      window.clearTimeout(retryTimeout);
+      timeouts.forEach((timeout) => window.clearTimeout(timeout));
     };
   }, []);
 
-  const isHealthy = health?.status === 'ok';
+  const isHealthy =
+    health?.status === 'ok' && health?.database === 'connected';
 
   return (
     <div className="relative min-h-screen text-slate-100">
@@ -94,25 +122,25 @@ export default function Landing() {
        
       <main className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
         <div className="mx-auto max-w-3xl text-center">
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-slate-800 bg-slate-900/80 px-3.5 py-1.5 text-xs font-medium text-slate-300">
-            <span
-              className={`h-2 w-2 rounded-full ${
-                isHealthy
-                  ? 'bg-emerald-400'
-                  : health?.status === 'offline'
-                  ? 'bg-rose-400'
-                  : 'bg-amber-400 animate-pulse'
-              }`}
-            />
-            <span>
-              {isHealthy
-                ? `Grid Telemetry API Online • DB: ${health.database}`
-                : health?.status === 'offline'
-                ? import.meta.env.PROD
-                  ? 'Backend Offline — set VITE_API_URL to your Render API'
-                  : 'Backend Offline (start server on port 5000)'
-                : 'Checking Grid API status...'}
-            </span>
+          <div className="mb-6 flex min-h-[30px] justify-center">
+            <AnimatePresence>
+              {isHealthy && showGridStatus && (
+                <motion.div
+                  initial={{ opacity: 0, y: -8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.3, ease: 'easeOut' }}
+                  role="status"
+                  aria-live="polite"
+                  className="inline-flex items-center gap-2 rounded-full border border-slate-800 bg-slate-900/80 px-3.5 py-1.5 text-xs font-medium text-slate-300"
+                >
+                  <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                  <span>
+                    Grid Telemetry API Online • DB: {health.database}
+                  </span>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
 
           <h1 className="text-4xl font-extrabold tracking-tight text-white sm:text-6xl">
