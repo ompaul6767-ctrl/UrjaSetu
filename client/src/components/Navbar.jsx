@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { Cpu, LogOut, Menu, User as UserIcon } from 'lucide-react';
+import { Activity, LogOut, Menu, User as UserIcon } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 export default function Navbar({ onToggleSidebar, showSidebarToggle = false }) {
@@ -26,15 +26,15 @@ export default function Navbar({ onToggleSidebar, showSidebarToggle = false }) {
             </button>
           )}
           <Link to="/" className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-lg shadow-indigo-600/25">
-              <Cpu className="h-5 w-5" />
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-lg shadow-emerald-600/25">
+              <Activity className="h-5 w-5" />
             </div>
             <div>
               <span className="text-sm font-bold tracking-tight text-white">
-                Team TechForce
+                TechForce GridOS
               </span>
               <span className="block text-[11px] font-medium text-slate-400">
-                Avishkaar S4 Base
+                RS-02 Renewable Monitor
               </span>
             </div>
           </Link>
@@ -44,9 +44,9 @@ export default function Navbar({ onToggleSidebar, showSidebarToggle = false }) {
           {isAuthenticated ? (
             <>
               <div className="hidden items-center gap-2 rounded-full border border-slate-800 bg-slate-900/90 px-3 py-1.5 text-xs text-slate-300 sm:flex">
-                <UserIcon className="h-3.5 w-3.5 text-indigo-400" />
+                <UserIcon className="h-3.5 w-3.5 text-emerald-400" />
                 <span className="font-medium text-white">{user?.name}</span>
-                <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] uppercase text-slate-400">
+                <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-emerald-300">
                   {user?.role}
                 </span>
               </div>
@@ -54,7 +54,7 @@ export default function Navbar({ onToggleSidebar, showSidebarToggle = false }) {
                 to="/dashboard"
                 className="hidden rounded-lg px-3 py-1.5 text-sm font-medium text-slate-300 transition hover:bg-slate-900 hover:text-white sm:inline-flex"
               >
-                Dashboard
+                Control Room
               </Link>
               <button
                 type="button"
@@ -75,7 +75,7 @@ export default function Navbar({ onToggleSidebar, showSidebarToggle = false }) {
               </Link>
               <Link
                 to="/register"
-                className="rounded-lg bg-indigo-600 px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-indigo-500"
+                className="rounded-lg bg-emerald-600 px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-emerald-500"
               >
                 Get Started
               </Link>

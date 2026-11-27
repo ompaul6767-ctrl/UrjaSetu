@@ -1,35 +1,36 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  Activity,
   ArrowRight,
   Cpu,
-  Database,
-  Lock,
   ShieldCheck,
   Sparkles,
+  SunMedium,
+  Wind,
 } from 'lucide-react';
 import api from '../api/axios';
 import Navbar from '../components/Navbar';
 import { useAuth } from '../context/AuthContext';
 
-const PILLARS = [
+const HIGHLIGHTS = [
   {
-    icon: Lock,
-    title: 'JWT & Role-Based Auth',
+    icon: SunMedium,
+    title: 'Multi-Source Telemetry',
     description:
-      'Bcrypt password hashing, stateless JWT bearer tokens, Axios interceptors, and protected React Router guards.',
+      'Consolidates Solar, Wind, Hydro, and Biomass generation units into a single 24-hour control room curve.',
   },
   {
-    icon: Database,
-    title: 'MongoDB Atlas & Mongoose',
+    icon: Wind,
+    title: 'Live Open-Meteo Physics',
     description:
-      'Resilient database connector with bounded startup retries, clean schema validation, and one-command demo seeding.',
+      'Pulls real-time shortwave irradiance & 10m wind speeds per plant coordinates with diurnal fallback.',
   },
   {
     icon: Sparkles,
-    title: 'Modular Gemini AI Layer',
+    title: 'Gemini AI Grid Copilot',
     description:
-      'Server-side @google/genai wrapper with both plain-text and structured JSON helpers ready for any domain prompt.',
+      'Delivers structured dispatch recommendations, CO₂ impact estimates, and 1-click alert root-cause diagnosis.',
   },
 ];
 
@@ -72,51 +73,52 @@ export default function Landing() {
             />
             <span>
               {isHealthy
-                ? `API Online • DB: ${health.database}`
+                ? `RS-02 Grid API Online • DB: ${health.database}`
                 : health?.status === 'offline'
                 ? 'Backend Offline (start server on port 5000)'
-                : 'Checking API status...'}
+                : 'Checking Grid API status...'}
             </span>
           </div>
 
           <h1 className="text-4xl font-extrabold tracking-tight text-white sm:text-6xl">
-            Hackathon Base Stack for{' '}
-            <span className="bg-gradient-to-r from-indigo-400 via-violet-400 to-cyan-400 bg-clip-text text-transparent">
-              Team TechForce
+            Integrated Monitoring for{' '}
+            <span className="bg-gradient-to-r from-emerald-400 via-cyan-400 to-amber-400 bg-clip-text text-transparent">
+              Multi-Source Renewables
             </span>
           </h1>
 
           <p className="mt-6 text-base leading-relaxed text-slate-400 sm:text-lg">
-            A clean, domain-agnostic full-stack foundation built for Avishkaar
-            Season 4. Authentication, MongoDB persistence, and the official
-            Gemini SDK are pre-wired so domain features plug in immediately.
+            Centralized visibility across Solar, Wind, Hydro, and Biomass assets.
+            Built by Team TechForce for Avishkaar Season 4 (RS-02) with live
+            weather-driven generation, anomaly detection, and a Gemini Grid Copilot.
           </p>
 
           <div className="mt-9 flex flex-wrap items-center justify-center gap-4">
             <Link
-              to={isAuthenticated ? '/dashboard' : '/register'}
-              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/25 transition hover:bg-indigo-500"
+              to={isAuthenticated ? '/dashboard' : '/login'}
+              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-emerald-600/25 transition hover:bg-emerald-500"
             >
-              <span>{isAuthenticated ? 'Open Dashboard' : 'Create Account'}</span>
+              <Activity className="h-4 w-4" />
+              <span>{isAuthenticated ? 'Open Control Room' : 'Enter Control Room'}</span>
               <ArrowRight className="h-4 w-4" />
             </Link>
             <Link
-              to="/login"
+              to="/register"
               className="inline-flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900 px-6 py-3 text-sm font-semibold text-slate-200 transition hover:border-slate-700 hover:bg-slate-800"
             >
-              <ShieldCheck className="h-4 w-4 text-indigo-400" />
-              <span>Sign In</span>
+              <ShieldCheck className="h-4 w-4 text-cyan-400" />
+              <span>Operator Sign Up</span>
             </Link>
           </div>
         </div>
 
         <section className="mt-20 grid gap-6 md:grid-cols-3">
-          {PILLARS.map(({ icon: Icon, title, description }) => (
+          {HIGHLIGHTS.map(({ icon: Icon, title, description }) => (
             <div
               key={title}
-              className="rounded-2xl border border-slate-800/80 bg-slate-900/60 p-6 transition hover:border-indigo-500/40"
+              className="rounded-2xl border border-slate-800/80 bg-slate-900/60 p-6 transition hover:border-emerald-500/40"
             >
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-indigo-500/20 bg-indigo-500/10 text-indigo-400">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-emerald-500/20 bg-emerald-500/10 text-emerald-400">
                 <Icon className="h-5 w-5" />
               </div>
               <h2 className="mt-4 text-lg font-semibold text-white">{title}</h2>
@@ -129,10 +131,10 @@ export default function Landing() {
 
         <footer className="mt-20 flex flex-col items-center justify-between gap-4 border-t border-slate-800/80 pt-8 text-xs text-slate-500 sm:flex-row">
           <div className="flex items-center gap-2">
-            <Cpu className="h-4 w-4 text-indigo-400" />
-            <span>React + Vite + Tailwind • Express + MongoDB + @google/genai</span>
+            <Cpu className="h-4 w-4 text-emerald-400" />
+            <span>Team TechForce • RS-02 Renewable GridOS</span>
           </div>
-          <span>Avishkaar Season 4 • Base Version v1.0</span>
+          <span>Open-Meteo Weather • MongoDB Atlas • @google/genai</span>
         </footer>
       </main>
     </div>

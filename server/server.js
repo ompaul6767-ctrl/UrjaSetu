@@ -6,8 +6,12 @@ import mongoose from 'mongoose';
 import { connectDB } from './config/db.js';
 import { errorHandler, notFoundHandler } from './middleware/error.middleware.js';
 import aiRoutes from './routes/ai.routes.js';
+import alertsRoutes from './routes/alerts.routes.js';
 import authRoutes from './routes/auth.routes.js';
 import healthRoutes from './routes/health.routes.js';
+import plantsRoutes from './routes/plants.routes.js';
+import telemetryRoutes from './routes/telemetry.routes.js';
+import { ensureInitialDataSeeded } from './services/telemetry.service.js';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
@@ -35,10 +39,13 @@ app.use(express.urlencoded({ extended: true }));
 app.get('/', (_req, res) => {
   res.json({
     success: true,
-    message: 'Team TechForce Base API — Avishkaar Season 4',
+    message: 'Team TechForce RS-02 Renewable Grid Monitoring API — Avishkaar Season 4',
     docs: {
       health: '/api/health',
       auth: '/api/auth',
+      plants: '/api/plants',
+      telemetry: '/api/telemetry',
+      alerts: '/api/alerts',
       ai: '/api/ai',
     },
   });
@@ -46,6 +53,9 @@ app.get('/', (_req, res) => {
 
 app.use('/api/health', healthRoutes);
 app.use('/api/auth', authRoutes);
+app.use('/api/plants', plantsRoutes);
+app.use('/api/telemetry', telemetryRoutes);
+app.use('/api/alerts', alertsRoutes);
 app.use('/api/ai', aiRoutes);
 
 app.use(notFoundHandler);
@@ -56,6 +66,7 @@ let server;
 async function startServer() {
   try {
     await connectDB();
+    await ensureInitialDataSeeded();
     server = app.listen(PORT, () => {
       console.log(`[Server] Running on http://localhost:${PORT}`);
     });

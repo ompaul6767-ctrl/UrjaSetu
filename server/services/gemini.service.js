@@ -1,4 +1,4 @@
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, Type } from '@google/genai';
 import { AppError } from '../middleware/error.middleware.js';
 
 const DEFAULT_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
@@ -111,4 +111,115 @@ export async function generateStructuredJSON({
   } catch {
     throw new AppError('AI returned invalid JSON output.', 502, { rawText });
   }
+}
+
+/**
+ * Analyze multi-source renewable grid telemetry and active alerts into structured JSON.
+ */
+export async function analyzeGridWithGemini(gridContext) {
+  const responseSchema = {
+    type: Type.OBJECT,
+    properties: {
+      gridHealthSummary: {
+        type: Type.STRING,
+        description: 'A crisp 2-sentence executive summary of overall grid health.',
+      },
+      rootCauseAnalysis: {
+        type: Type.STRING,
+        description:
+          'Concise root-cause diagnosis of any active faults, drops, or degraded units (or confirm nominal operation).',
+      },
+      dispatchRecommendations: {
+        type: Type.ARRAY,
+        items: { type: Type.STRING },
+        description:
+          '3 to 4 concrete, actionable grid dispatch or maintenance steps referencing actual plant names and MW values.',
+      },
+      estimatedCO2SavedTons: {
+        type: Type.NUMBER,
+        description: 'Estimated daily CO2 offset in metric tons based on live generation.',
+      },
+      optimizationScore: {
+        type: Type.NUMBER,
+        description: 'Integer grid optimization score from 0 to 100.',
+      },
+    },
+    required: [
+      'gridHealthSummary',
+      'rootCauseAnalysis',
+      'dispatchRecommendations',
+      'estimatedCO2SavedTons',
+      'optimizationScore',
+    ],
+  };
+
+  const systemInstruction =
+    'You are an expert Renewable Grid Operations AI Copilot for an integrated multi-source monitoring control room (Solar, Wind, Hydro, Biomass). Analyze the live telemetry snapshot accurately using real plant names, MW figures, weather conditions, and active alerts.';
+
+  const prompt = `Analyze this live multi-source renewable grid snapshot and return structured recommendations:\n${JSON.stringify(
+    gridContext,
+    null,
+    2
+  )}`;
+
+  return generateStructuredJSON({
+    prompt,
+    systemInstruction,
+    responseSchema,
+    temperature: 0.25,
+  });
+}
+
+/**
+ * Answer an operator's natural-language question grounded in live MongoDB grid telemetry.
+ */
+export async function askGridCopilot({ question, gridContext }) {
+  const systemInstruction =
+    'You are the Team TechForce Renewable Grid Operations Copilot. Answer operator questions concisely (3-5 sentences or bullet points) using ONLY the provided live plant telemetry, energy mix, and active alerts. Cite exact plant names and MW numbers.';
+
+  const prompt = `Live Grid Context:\n${JSON.stringify(
+    gridContext,
+    null,
+    2
+  )}\n\nOperator Question: ${question}`;
+
+  return generateText({
+    prompt,
+    systemInstruction,
+    temperature: 0.35,
+  });
+}
+
+/**
+ * Diagnose a single plant alert using recent telemetry context.
+ */
+export async function diagnoseAlertWithGemini({ alert, plant, recentTelemetry }) {
+  const systemInstruction =
+    'You are a Senior Renewable Plant Reliability Engineer. Provide a concise 3-part diagnosis: (1) Likely Root Cause, (2) Immediate Grid Mitigation, and (3) Field Inspection Step. Keep it under 110 words.';
+
+  const prompt = `Alert Details:\n${JSON.stringify(
+    {
+      severity: alert.severity,
+      title: alert.title,
+      description: alert.description,
+      plant: plant
+        ? {
+            name: plant.name,
+            type: plant.type,
+            status: plant.status,
+            ratedCapacityMW: plant.ratedCapacityMW,
+            location: plant.location,
+          }
+        : null,
+      recentTelemetry: recentTelemetry.slice(0, 5),
+    },
+    null,
+    2
+  )}`;
+
+  return generateText({
+    prompt,
+    systemInstruction,
+    temperature: 0.3,
+  });
 }

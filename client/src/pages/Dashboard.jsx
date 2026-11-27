@@ -1,158 +1,408 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
-  ArrowUpRight,
-  Database,
-  Layers,
-  Shield,
-  Sparkles,
+  AlertTriangle,
+  CloudRain,
+  Gauge,
+  Leaf,
+  Loader2,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Server,
+  Wind,
+  ZapOff,
 } from 'lucide-react';
 import api from '../api/axios';
 import Alert from '../components/Alert';
+import AlertsCopilotPanel from '../components/AlertsCopilotPanel';
+import EnergyMixPanel from '../components/EnergyMixPanel';
+import GenerationChart from '../components/GenerationChart';
+import PlantCard from '../components/PlantCard';
+import PlantModal from '../components/PlantModal';
 import StatCard from '../components/StatCard';
+import { useToast } from '../components/Toast';
 import { useAuth } from '../context/AuthContext';
-
-const EXTENSION_SLOTS = [
-  {
-    title: 'Domain Models & Routes',
-    path: 'server/models/ + server/routes/',
-    description:
-      'Add Mongoose schemas and Express routers once the problem statement is locked in.',
-  },
-  {
-    title: 'Gemini AI Pipelines',
-    path: 'server/services/gemini.service.js',
-    description:
-      'Call generateText or generateStructuredJSON with your domain-specific prompt and JSON schema.',
-  },
-  {
-    title: 'Feature Views & Widgets',
-    path: 'client/src/pages/ + client/src/components/',
-    description:
-      'Register new protected routes inside App.jsx and add links in Sidebar.jsx.',
-  },
-];
 
 export default function Dashboard() {
   const { user } = useAuth();
-  const [health, setHealth] = useState(null);
-  const [aiStatus, setAiStatus] = useState(null);
+  const { showToast } = useToast();
+
+  const [overview, setOverview] = useState(null);
+  const [alerts, setAlerts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [busyAction, setBusyAction] = useState('');
+  const [autoPoll, setAutoPoll] = useState(true);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    let active = true;
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingPlant, setEditingPlant] = useState(null);
 
-    Promise.all([api.get('/health'), api.get('/ai/status')])
-      .then(([healthRes, aiRes]) => {
-        if (!active) return;
-        setHealth(healthRes.data);
-        setAiStatus(aiRes.data);
-      })
-      .catch((err) => {
-        if (!active) return;
+  const canManagePlants = user?.role === 'manager' || user?.role === 'admin';
+
+  const fetchDashboardData = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
+    try {
+      const [overviewRes, alertsRes] = await Promise.all([
+        api.get('/telemetry/overview'),
+        api.get('/alerts'),
+      ]);
+      setOverview(overviewRes.data);
+      setAlerts(alertsRes.data.alerts || []);
+      setError('');
+    } catch (err) {
+      if (!silent) {
         setError(
-          err.response?.data?.message ||
-            'Could not reach backend telemetry endpoints.'
+          err.response?.data?.message || 'Unable to load grid telemetry.'
         );
-      });
-
-    return () => {
-      active = false;
-    };
+      }
+    } finally {
+      if (!silent) setLoading(false);
+    }
   }, []);
 
-  const dbConnected = health?.database === 'connected';
-  const aiReady = aiStatus?.configured;
+  useEffect(() => {
+    fetchDashboardData();
+  }, [fetchDashboardData]);
+
+  // Optional 15-second live polling
+  useEffect(() => {
+    if (!autoPoll) return undefined;
+    const timer = setInterval(async () => {
+      try {
+        const { data } = await api.post('/telemetry/refresh');
+        setOverview(data);
+        const alertsRes = await api.get('/alerts');
+        setAlerts(alertsRes.data.alerts || []);
+      } catch {
+        // Silent background poll skip
+      }
+    }, 15000);
+    return () => clearInterval(timer);
+  }, [autoPoll]);
+
+  const handleRefreshLive = async () => {
+    setBusyAction('refresh');
+    try {
+      const [refreshRes, alertsRes] = await Promise.all([
+        api.post('/telemetry/refresh'),
+        api.get('/alerts'),
+      ]);
+      setOverview(refreshRes.data);
+      setAlerts(alertsRes.data.alerts || []);
+      showToast({
+        variant: 'success',
+        title: 'Live Telemetry Pulled',
+        message: `Updated ${refreshRes.data.refresh?.refreshedCount || 0} units via ${
+          refreshRes.data.refresh?.weatherProvider || 'weather API'
+        }.`,
+      });
+    } catch (err) {
+      showToast({
+        variant: 'error',
+        title: 'Refresh failed',
+        message: err.response?.data?.message || 'Could not refresh telemetry.',
+      });
+    } finally {
+      setBusyAction('');
+    }
+  };
+
+  const handleSimulate = async (scenario, label) => {
+    setBusyAction(scenario);
+    try {
+      const [simRes, alertsRes] = await Promise.all([
+        api.post('/telemetry/simulate', { scenario }),
+        api.get('/alerts'),
+      ]);
+      setOverview(simRes.data);
+      setAlerts(alertsRes.data.alerts || []);
+      showToast({
+        variant: scenario === 'restore_normal' ? 'success' : 'info',
+        title: label,
+        message: simRes.data.simulation?.message || 'Scenario executed.',
+      });
+    } catch (err) {
+      showToast({
+        variant: 'error',
+        title: 'Simulation failed',
+        message: err.response?.data?.message || 'Could not run simulation.',
+      });
+    } finally {
+      setBusyAction('');
+    }
+  };
+
+  const handleSavePlant = async (payload, plantId) => {
+    if (plantId) {
+      await api.patch(`/plants/${plantId}`, payload);
+      showToast({
+        variant: 'success',
+        title: 'Plant updated',
+        message: `${payload.name} updated.`,
+      });
+    } else {
+      await api.post('/plants', payload);
+      showToast({
+        variant: 'success',
+        title: 'Plant added',
+        message: `${payload.name} added to live grid.`,
+      });
+    }
+    await fetchDashboardData({ silent: true });
+  };
+
+  const kpis = overview?.kpis || {
+    totalOutputMW: 0,
+    totalCapacityMW: 0,
+    capacityUtilizationPercent: 0,
+    activeSourcesOnline: 0,
+    totalSources: 0,
+    activeAlertsCount: 0,
+    estimatedCO2SavedTonsDay: 0,
+    gridFrequencyHz: 50.0,
+  };
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">
-            Welcome, {user?.name || 'Builder'}
-          </h1>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-2xl font-bold tracking-tight text-white">
+              Renewable Grid Control Room
+            </h1>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-xs text-emerald-300">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+              {kpis.gridFrequencyHz} Hz
+            </span>
+          </div>
           <p className="mt-1 text-sm text-slate-400">
-            System telemetry and modular plug-in overview for Avishkaar Season 4.
+            Consolidated multi-source visibility across Solar, Wind, Hydro & Biomass assets
           </p>
         </div>
 
-        <Link
-          to="/workspace"
-          className="inline-flex items-center gap-2 self-start rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-500"
-        >
-          <Sparkles className="h-4 w-4" />
-          <span>Open AI Workspace</span>
-          <ArrowUpRight className="h-4 w-4" />
-        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-800 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-300">
+            <input
+              type="checkbox"
+              checked={autoPoll}
+              onChange={(e) => setAutoPoll(e.target.checked)}
+              className="h-3.5 w-3.5 rounded border-slate-700 bg-slate-950 text-emerald-500"
+            />
+            <span>15s Auto-Poll</span>
+          </label>
+
+          {canManagePlants && (
+            <button
+              type="button"
+              onClick={() => {
+                setEditingPlant(null);
+                setModalOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Add Plant Unit</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Judge Demo Control Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800/90 bg-slate-900/70 px-4 py-3">
+        <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+          Live Operations & Scenario Simulator
+        </span>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={Boolean(busyAction)}
+            onClick={handleRefreshLive}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/30 bg-cyan-500/15 px-3 py-1.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25 disabled:opacity-50"
+          >
+            {busyAction === 'refresh' ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <RefreshCw className="h-3.5 w-3.5" />
+            )}
+            <span>Refresh Live Data</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={Boolean(busyAction)}
+            onClick={() =>
+              handleSimulate('cloud_cover_drop', 'Cloud Cover Simulated')
+            }
+            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/25 disabled:opacity-50"
+          >
+            <CloudRain className="h-3.5 w-3.5" />
+            <span>Simulate Cloud Cover</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={Boolean(busyAction)}
+            onClick={() => handleSimulate('wind_surge', 'Wind Surge Simulated')}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-violet-500/30 bg-violet-500/15 px-3 py-1.5 text-xs font-semibold text-violet-200 transition hover:bg-violet-500/25 disabled:opacity-50"
+          >
+            <Wind className="h-3.5 w-3.5" />
+            <span>Wind Surge</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={Boolean(busyAction)}
+            onClick={() =>
+              handleSimulate('inverter_fault', 'Inverter Fault Simulated')
+            }
+            className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/15 px-3 py-1.5 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/25 disabled:opacity-50"
+          >
+            <ZapOff className="h-3.5 w-3.5" />
+            <span>Simulate Inverter Fault</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={Boolean(busyAction)}
+            onClick={() =>
+              handleSimulate('restore_normal', 'Normal Operation Restored')
+            }
+            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/25 disabled:opacity-50"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            <span>Restore Normal</span>
+          </button>
+        </div>
       </div>
 
       <Alert variant="error" message={error} onDismiss={() => setError('')} />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          title="API Gateway"
-          value={health ? 'Online' : 'Checking...'}
-          subtitle={
-            health ? `Uptime: ${health.uptimeSeconds}s` : 'Polling /api/health'
-          }
-          icon={Activity}
-          badge={health?.environment || 'pending'}
-          badgeTone={health ? 'success' : 'neutral'}
-        />
-        <StatCard
-          title="MongoDB Atlas"
-          value={health?.database || 'Checking...'}
-          subtitle="Mongoose primary connection"
-          icon={Database}
-          badge={dbConnected ? 'Healthy' : 'Check URI'}
-          badgeTone={dbConnected ? 'success' : 'warning'}
-        />
-        <StatCard
-          title="Gemini SDK"
-          value={aiStatus ? (aiReady ? 'Configured' : 'Key Missing') : '...'}
-          subtitle={aiStatus?.model || '@google/genai'}
-          icon={Sparkles}
-          badge={aiReady ? 'Ready' : 'Set GEMINI_API_KEY'}
-          badgeTone={aiReady ? 'info' : 'warning'}
-        />
-        <StatCard
-          title="Active Session"
-          value={user?.role?.toUpperCase() || 'USER'}
-          subtitle={user?.email}
-          icon={Shield}
-          badge="JWT Verified"
-          badgeTone="success"
-        />
-      </div>
-
-      <section className="rounded-2xl border border-slate-800/80 bg-slate-900/60 p-6">
-        <div className="flex items-center gap-2.5">
-          <Layers className="h-5 w-5 text-indigo-400" />
-          <h2 className="text-lg font-semibold text-white">
-            Ready-to-Plug Domain Slots
-          </h2>
+      {loading && !overview ? (
+        <div className="flex items-center justify-center rounded-2xl border border-slate-800 bg-slate-900/50 py-20 text-slate-300">
+          <Loader2 className="mr-3 h-5 w-5 animate-spin text-emerald-400" />
+          <span className="text-sm">Loading live grid telemetry...</span>
         </div>
-        <p className="mt-1 text-sm text-slate-400">
-          Drop your problem-statement entities and workflows directly into these
-          extension points without touching core auth or layout code.
-        </p>
+      ) : (
+        <>
+          {/* Top KPI Bar */}
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            <StatCard
+              title="Total Live Generation"
+              value={`${kpis.totalOutputMW} MW`}
+              subtitle={`of ${kpis.totalCapacityMW} MW rated`}
+              icon={Activity}
+              badge="Live"
+              badgeTone="success"
+            />
+            <StatCard
+              title="Capacity Utilization"
+              value={`${kpis.capacityUtilizationPercent}%`}
+              subtitle="Fleet load factor"
+              icon={Gauge}
+              badge={
+                kpis.capacityUtilizationPercent >= 50 ? 'Nominal' : 'Low Output'
+              }
+              badgeTone={
+                kpis.capacityUtilizationPercent >= 50 ? 'info' : 'warning'
+              }
+            />
+            <StatCard
+              title="Sources Online"
+              value={`${kpis.activeSourcesOnline} / ${kpis.totalSources}`}
+              subtitle="Synchronized units"
+              icon={Server}
+              badge={
+                kpis.activeSourcesOnline === kpis.totalSources
+                  ? 'All Healthy'
+                  : 'Degraded'
+              }
+              badgeTone={
+                kpis.activeSourcesOnline === kpis.totalSources
+                  ? 'success'
+                  : 'danger'
+              }
+            />
+            <StatCard
+              title="Active Alerts"
+              value={kpis.activeAlertsCount}
+              subtitle="Open anomalies"
+              icon={AlertTriangle}
+              badge={kpis.activeAlertsCount === 0 ? 'Clear' : 'Action Req'}
+              badgeTone={kpis.activeAlertsCount === 0 ? 'success' : 'warning'}
+            />
+            <StatCard
+              title="Est. CO₂ Offset"
+              value={`${kpis.estimatedCO2SavedTonsDay} t`}
+              subtitle="Metric tons / day"
+              icon={Leaf}
+              badge="Clean Dispatch"
+              badgeTone="success"
+            />
+          </div>
 
-        <div className="mt-5 grid gap-4 md:grid-cols-3">
-          {EXTENSION_SLOTS.map((slot) => (
-            <div
-              key={slot.title}
-              className="rounded-xl border border-slate-800 bg-slate-950/70 p-4"
-            >
-              <h3 className="text-sm font-semibold text-white">{slot.title}</h3>
-              <p className="mt-1 font-mono text-xs text-indigo-300">{slot.path}</p>
-              <p className="mt-2 text-xs leading-relaxed text-slate-400">
-                {slot.description}
-              </p>
+          {/* Unified Generation Chart + Energy Mix Donut */}
+          <div className="grid gap-6 lg:grid-cols-12">
+            <div className="lg:col-span-8">
+              <GenerationChart timeSeries={overview?.timeSeries || []} />
             </div>
-          ))}
-        </div>
-      </section>
+            <div className="lg:col-span-4">
+              <EnergyMixPanel
+                energyMix={overview?.energyMix || []}
+                plants={overview?.plants || []}
+              />
+            </div>
+          </div>
+
+          {/* Live Plant Cards Grid */}
+          <section className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-lg font-semibold text-white">
+                  Generating Stations ({overview?.plants?.length || 0})
+                </h2>
+                <p className="text-xs text-slate-400">
+                  Real-time output, weather context, and health status per unit
+                </p>
+              </div>
+              {!canManagePlants && (
+                <span className="rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1 text-[11px] text-slate-400">
+                  View-only role ({user?.role}) • Sign in as Manager to add/edit units
+                </span>
+              )}
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {(overview?.plants || []).map((plant) => (
+                <PlantCard
+                  key={plant.id}
+                  plant={plant}
+                  canEdit={canManagePlants}
+                  onEdit={(target) => {
+                    setEditingPlant(target);
+                    setModalOpen(true);
+                  }}
+                />
+              ))}
+            </div>
+          </section>
+
+          {/* Alerts & Gemini AI Grid Copilot */}
+          <AlertsCopilotPanel
+            alerts={alerts}
+            onAlertsUpdated={() => fetchDashboardData({ silent: true })}
+          />
+        </>
+      )}
+
+      <PlantModal
+        isOpen={modalOpen}
+        plant={editingPlant}
+        onClose={() => setModalOpen(false)}
+        onSave={handleSavePlant}
+      />
     </div>
   );
 }

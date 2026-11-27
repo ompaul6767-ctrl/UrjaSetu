@@ -1,15 +1,15 @@
 import { NavLink } from 'react-router-dom';
 import {
+  Activity,
   LayoutDashboard,
   Settings,
   Sparkles,
   X,
-  Layers,
 } from 'lucide-react';
 
 const NAV_ITEMS = [
-  { to: '/dashboard', label: 'Overview', icon: LayoutDashboard, end: true },
-  { to: '/workspace', label: 'Workspace & AI', icon: Sparkles },
+  { to: '/dashboard', label: 'Control Room', icon: LayoutDashboard, end: true },
+  { to: '/workspace', label: 'Fleet & AI Lab', icon: Sparkles },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
@@ -42,7 +42,7 @@ export default function Sidebar({ isOpen, onClose }) {
 
         <div className="flex-1 space-y-1.5 p-4">
           <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-            Core Shell
+            GridOS • RS-02
           </p>
           {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
             <NavLink
@@ -53,7 +53,7 @@ export default function Sidebar({ isOpen, onClose }) {
               className={({ isActive }) =>
                 `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
                   isActive
-                    ? 'bg-indigo-600/15 text-indigo-300 ring-1 ring-indigo-500/30'
+                    ? 'bg-emerald-600/15 text-emerald-300 ring-1 ring-emerald-500/30'
                     : 'text-slate-400 hover:bg-slate-900 hover:text-slate-100'
                 }`
               }
@@ -66,12 +66,12 @@ export default function Sidebar({ isOpen, onClose }) {
 
         <div className="border-t border-slate-800/80 p-4">
           <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-3.5">
-            <div className="flex items-center gap-2 text-xs font-semibold text-indigo-300">
-              <Layers className="h-4 w-4" />
-              <span>Domain-Agnostic Base</span>
+            <div className="flex items-center gap-2 text-xs font-semibold text-emerald-300">
+              <Activity className="h-4 w-4" />
+              <span>Multi-Source Telemetry</span>
             </div>
             <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-              Auth, MongoDB, and Gemini SDK are wired. Ready to plug in problem-specific modules.
+              Solar, Wind, Hydro & Biomass feeds synced with Open-Meteo and Gemini AI.
             </p>
           </div>
         </div>

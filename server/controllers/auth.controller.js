@@ -46,7 +46,7 @@ export const register = asyncHandler(async (req, res) => {
     name: name.trim(),
     email: normalizedEmail,
     passwordHash,
-    role: 'user',
+    role: 'operator',
   });
 
   const token = signToken(user);
