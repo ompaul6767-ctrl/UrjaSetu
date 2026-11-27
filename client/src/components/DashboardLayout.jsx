@@ -14,10 +14,16 @@ export default function DashboardLayout() {
       />
       <div className="flex flex-1">
         <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-        <main className="flex-1 overflow-y-auto px-4 py-6 sm:px-8">
-          <div className="mx-auto max-w-6xl">
+        <main className="flex flex-1 flex-col overflow-y-auto px-4 py-6 sm:px-8">
+          <div className="mx-auto w-full max-w-6xl flex-1">
             <Outlet />
           </div>
+          <footer className="mx-auto mt-10 flex w-full max-w-6xl flex-col items-start justify-between gap-2 border-t border-slate-800/80 pt-5 text-xs text-slate-500 sm:flex-row sm:items-center">
+            <span>
+              UrjaSetu Renewable Grid Operations • Nominal Frequency 50.00 Hz
+            </span>
+            <span>© {new Date().getFullYear()} UrjaSetu Energy Systems</span>
+          </footer>
         </main>
       </div>
     </div>

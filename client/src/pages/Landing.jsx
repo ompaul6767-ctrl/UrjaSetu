@@ -103,7 +103,7 @@ export default function Landing() {
             />
             <span>
               {isHealthy
-                ? `RS-02 Grid API Online • DB: ${health.database}`
+                ? `Grid Telemetry API Online • DB: ${health.database}`
                 : health?.status === 'offline'
                 ? import.meta.env.PROD
                   ? 'Backend Offline — set VITE_API_URL to your Render API'
@@ -120,9 +120,9 @@ export default function Landing() {
           </h1>
 
           <p className="mt-6 text-base leading-relaxed text-slate-400 sm:text-lg">
-            Centralized visibility across Solar, Wind, Hydro, and Biomass assets.
-            Built by Team TechForce for Avishkaar Season 4 (RS-02) with live
-            weather-driven generation, anomaly detection, and a Gemini Grid Copilot.
+            Centralized visibility across Solar, Wind, Hydro, Biomass, and
+            Geothermal assets with live weather-driven generation modeling,
+            grid balance analytics, anomaly detection, and AI-assisted dispatch.
           </p>
 
           <div className="mt-9 flex flex-wrap items-center justify-center gap-4">
@@ -164,12 +164,23 @@ export default function Landing() {
 
         <RenewableShowcase />
 
-        <footer className="mt-20 flex flex-col items-center justify-between gap-4 border-t border-slate-800/80 pt-8 text-xs text-slate-500 sm:flex-row">
-          <div className="flex items-center gap-2">
-            <Cpu className="h-4 w-4 text-emerald-400" />
-            <span>UrjaSetu • Team TechForce (RS-02)</span>
+        <footer className="mt-24 border-t border-slate-800/80 pt-8 text-xs text-slate-500">
+          <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+            <div className="flex items-center gap-2.5">
+              <Cpu className="h-4 w-4 text-emerald-400" />
+              <span className="font-medium text-slate-300">
+                UrjaSetu Energy Systems
+              </span>
+              <span className="hidden text-slate-700 sm:inline">|</span>
+              <span className="hidden sm:inline">
+                Integrated Multi-Source Renewable Grid Telemetry
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-4 text-slate-500">
+              <span>Solar • Wind • Hydro • Biomass • Geothermal</span>
+              <span>© {new Date().getFullYear()} UrjaSetu</span>
+            </div>
           </div>
-          <span>Open-Meteo Weather • MongoDB Atlas • @google/genai</span>
         </footer>
       </main>
       <LoginModal open={loginOpen} onClose={() => setLoginOpen(false)} />

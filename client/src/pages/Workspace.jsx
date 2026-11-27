@@ -229,7 +229,7 @@ export default function Workspace() {
           value={`${kpis.totalCapacityMW} MW`}
           subtitle={`Across ${plants.length} stations`}
           icon={Activity}
-          badge="RS-02 Fleet"
+          badge="Active Fleet"
           badgeTone="neutral"
         />
       </div>

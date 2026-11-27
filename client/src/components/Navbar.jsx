@@ -38,7 +38,7 @@ export default function Navbar({
                 UrjaSetu
               </span>
               <span className="block text-[11px] font-medium text-slate-400">
-                RS-02 Renewable GridOS
+                Renewable Grid Operations
               </span>
             </div>
           </Link>
