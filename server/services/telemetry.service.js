@@ -7,13 +7,13 @@ import { AppError } from '../middleware/error.middleware.js';
 
 export const DEFAULT_DEMO_USERS = [
   {
-    name: 'Arjun Mehta (Grid Operator)',
+    name: 'Arjun Mehta',
     email: 'operator@techforce.dev',
     password: 'Operator@1234',
     role: 'operator',
   },
   {
-    name: 'Priya Nair (Plant Manager)',
+    name: 'Priya Nair',
     email: 'manager@techforce.dev',
     password: 'Manager@1234',
     role: 'manager',

@@ -2,7 +2,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Activity, LogOut, Menu, User as UserIcon } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
-export default function Navbar({ onToggleSidebar, showSidebarToggle = false }) {
+export default function Navbar({
+  onToggleSidebar,
+  showSidebarToggle = false,
+  onSignInClick,
+}) {
   const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
 
@@ -13,7 +17,7 @@ export default function Navbar({ onToggleSidebar, showSidebarToggle = false }) {
 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/85 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
+      <div className="flex h-16 w-full max-w-none items-center justify-between px-4 sm:px-6 lg:px-10">
         <div className="flex items-center gap-3">
           {showSidebarToggle && (
             <button
@@ -67,12 +71,22 @@ export default function Navbar({ onToggleSidebar, showSidebarToggle = false }) {
             </>
           ) : (
             <>
-              <Link
-                to="/login"
-                className="rounded-lg px-3 py-1.5 text-sm font-medium text-slate-300 transition hover:bg-slate-900 hover:text-white"
-              >
-                Sign In
-              </Link>
+              {onSignInClick ? (
+                <button
+                  type="button"
+                  onClick={onSignInClick}
+                  className="rounded-lg px-3 py-1.5 text-sm font-medium text-slate-300 transition hover:bg-slate-900 hover:text-white"
+                >
+                  Sign In
+                </button>
+              ) : (
+                <Link
+                  to="/login"
+                  className="rounded-lg px-3 py-1.5 text-sm font-medium text-slate-300 transition hover:bg-slate-900 hover:text-white"
+                >
+                  Sign In
+                </Link>
+              )}
               <Link
                 to="/register"
                 className="rounded-lg bg-emerald-600 px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-emerald-500"
