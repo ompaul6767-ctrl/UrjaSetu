@@ -25,19 +25,28 @@ const app = express();
 app.set('trust proxy', 1);
 const PORT = Number(process.env.PORT) || 5000;
 
-const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
+const allowedOrigins = (
+  process.env.CLIENT_URL ||
+  'https://urjasetu.techforce4u.xyz,http://localhost:5173'
+)
   .split(',')
-  .map((origin) => origin.trim())
+  .map((origin) => origin.trim().replace(/\/+$/, ''))
   .filter(Boolean);
 
 function isAllowedOrigin(origin) {
   if (!origin) return true;
-  if (allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
+  const normalized = origin.replace(/\/+$/, '');
+  if (allowedOrigins.includes('*') || allowedOrigins.includes(normalized)) {
     return true;
   }
   try {
-    const { hostname, protocol } = new URL(origin);
-    if (protocol === 'https:' && hostname.endsWith('.vercel.app')) {
+    const { hostname, protocol } = new URL(normalized);
+    if (
+      protocol === 'https:' &&
+      (hostname.endsWith('.vercel.app') ||
+        hostname === 'techforce4u.xyz' ||
+        hostname.endsWith('.techforce4u.xyz'))
+    ) {
       return true;
     }
   } catch {
