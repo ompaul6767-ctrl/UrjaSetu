@@ -84,8 +84,8 @@
   <a href="#ai-grid-copilot--guardrails"><strong>AI Copilot &amp; Guardrails →</strong></a>
 </td>
 <td valign="top" align="left">
-  <strong>☁️ Deploy to Cloud</strong><br/><br/>
-  Ship the frontend on Vercel and the API on Render or run everything as one unified service.<br/><br/>
+  <strong>☁️ Live Cloud Platform</strong><br/><br/>
+  Access the production deployment at <a href="https://urjasetu.techforce4u.xyz/">urjasetu.techforce4u.xyz</a> or host your own instance.<br/><br/>
   <a href="#two-ways-to-run-urjasetu"><strong>Deployment Options →</strong></a>
 </td>
 </tr>
@@ -121,7 +121,7 @@ Physics & Guardrail Engine (server/services/telemetry.service.js)
 MongoDB Atlas (EnergySource, Telemetry, Alert, User)
         │
         ├──▶ Protected REST API (/api/plants, /api/sources, /api/telemetry, /api/alerts)
-        │         └──▶ React + Recharts Control Room (Vercel / Vite SPA)
+        │         └──▶ React + Recharts Control Room (https://urjasetu.techforce4u.xyz)
         │
         └──▶ Fact-Checked Gemini Copilot (server/services/gemini.service.js)
                   ├── Pre-computes verifiedTotals & CO2 (0.82 tCO2/MWh) in Node.js
@@ -224,13 +224,13 @@ _Deploy frontend and backend separately, or run the full stack from a single Nod
 
 <table>
 <tr>
-<td width="50%" valign="top" align="left"><strong>SPLIT CLOUD (VERCEL + RENDER)</strong> &nbsp;·&nbsp; <code>RECOMMENDED</code></td>
+<td width="50%" valign="top" align="left"><strong>PRODUCTION CLOUD</strong> &nbsp;·&nbsp; <code>LIVE</code></td>
 <td width="50%" valign="top" align="left"><strong>UNIFIED NODE SERVICE</strong> &nbsp;·&nbsp; <code>SINGLE DEPLOY</code></td>
 </tr>
 <tr>
 <td valign="top" align="left">
-  Live at <a href="https://urjasetu.techforce4u.xyz/"><strong>urjasetu.techforce4u.xyz</strong></a> — frontend hosted on Vercel (with SPA rewrites in <code>client/vercel.json</code>) and backend API on Render.<br/><br/>
-  Set <code>VITE_API_URL=https://&lt;your-render-service&gt;.onrender.com/api</code> in Vercel and include <code>https://urjasetu.techforce4u.xyz</code> in Render <code>CLIENT_URL</code>.
+  Live at <a href="https://urjasetu.techforce4u.xyz/"><strong>https://urjasetu.techforce4u.xyz/</strong></a> — static SPA served with <code>client/vercel.json</code> rewrites and API backed by Render.<br/><br/>
+  Set <code>VITE_API_URL=https://&lt;your-api-host&gt;/api</code> on the frontend and <code>CLIENT_URL=https://urjasetu.techforce4u.xyz</code> on the backend.
 </td>
 <td valign="top" align="left">
   Build and serve the React SPA directly from Express using the root monorepo scripts:<br/><br/>
