@@ -53,7 +53,7 @@ export default function Login() {
       <div className="mx-auto flex max-w-md flex-col justify-center px-4 py-14 sm:px-6">
         <div className="rounded-2xl border border-slate-800/80 bg-slate-900/70 p-7 shadow-xl">
           <div className="mb-6">
-            <h1 className="text-2xl font-bold text-white">Sign in to GridOS</h1>
+            <h1 className="text-2xl font-bold text-white">Sign in to UrjaSetu</h1>
             <p className="mt-1 text-sm text-slate-400">
               Monitor live renewable plants, alerts, and AI dispatch.
             </p>

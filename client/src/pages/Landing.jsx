@@ -81,10 +81,10 @@ export default function Landing() {
           </div>
 
           <h1 className="text-4xl font-extrabold tracking-tight text-white sm:text-6xl">
-            Integrated Monitoring for{' '}
             <span className="bg-gradient-to-r from-emerald-400 via-cyan-400 to-amber-400 bg-clip-text text-transparent">
-              Multi-Source Renewables
-            </span>
+              UrjaSetu
+            </span>{' '}
+            Multi-Source Grid Monitor
           </h1>
 
           <p className="mt-6 text-base leading-relaxed text-slate-400 sm:text-lg">
@@ -132,7 +132,7 @@ export default function Landing() {
         <footer className="mt-20 flex flex-col items-center justify-between gap-4 border-t border-slate-800/80 pt-8 text-xs text-slate-500 sm:flex-row">
           <div className="flex items-center gap-2">
             <Cpu className="h-4 w-4 text-emerald-400" />
-            <span>Team TechForce • RS-02 Renewable GridOS</span>
+            <span>UrjaSetu • Team TechForce (RS-02)</span>
           </div>
           <span>Open-Meteo Weather • MongoDB Atlas • @google/genai</span>
         </footer>

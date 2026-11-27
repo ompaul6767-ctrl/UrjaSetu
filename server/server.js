@@ -39,7 +39,7 @@ app.use(express.urlencoded({ extended: true }));
 app.get('/', (_req, res) => {
   res.json({
     success: true,
-    message: 'Team TechForce RS-02 Renewable Grid Monitoring API — Avishkaar Season 4',
+    message: 'UrjaSetu RS-02 Renewable Grid Monitoring API — Team TechForce',
     docs: {
       health: '/api/health',
       auth: '/api/auth',

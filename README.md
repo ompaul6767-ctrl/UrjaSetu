@@ -1,4 +1,4 @@
-# Team TechForce — RS-02 Renewable GridOS (Avishkaar Season 4)
+# UrjaSetu — RS-02 Multi-Source Renewable Monitor (Team TechForce)
 
 Integrated monitoring platform consolidating real-time generation data from **Solar, Wind, Hydro, and Biomass** renewable energy sources with centralized KPIs, anomaly detection, judge demo simulations, and a server-side **Gemini AI Grid Operations Copilot**.
 

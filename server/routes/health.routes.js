@@ -6,7 +6,7 @@ const router = Router();
 router.get('/', (_req, res) => {
   res.status(200).json({
     success: true,
-    service: 'techforce-api',
+    service: 'urjasetu-api',
     status: 'ok',
     environment: process.env.NODE_ENV || 'development',
     uptimeSeconds: Math.round(process.uptime()),

@@ -38,7 +38,7 @@ export default function Register() {
       showToast({
         variant: 'success',
         title: 'Account ready',
-        message: 'Welcome to Team TechForce!',
+        message: 'Welcome to UrjaSetu!',
       });
       navigate('/dashboard', { replace: true });
     } catch (err) {
@@ -58,7 +58,7 @@ export default function Register() {
           <div className="mb-6">
             <h1 className="text-2xl font-bold text-white">Create account</h1>
             <p className="mt-1 text-sm text-slate-400">
-              Start building on the TechForce hackathon base.
+              Register as a Grid Operator on UrjaSetu.
             </p>
           </div>
 

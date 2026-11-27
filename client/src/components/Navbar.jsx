@@ -31,10 +31,10 @@ export default function Navbar({ onToggleSidebar, showSidebarToggle = false }) {
             </div>
             <div>
               <span className="text-sm font-bold tracking-tight text-white">
-                TechForce GridOS
+                UrjaSetu
               </span>
               <span className="block text-[11px] font-medium text-slate-400">
-                RS-02 Renewable Monitor
+                RS-02 Renewable GridOS
               </span>
             </div>
           </Link>

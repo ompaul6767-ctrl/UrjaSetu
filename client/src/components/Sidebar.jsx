@@ -42,7 +42,7 @@ export default function Sidebar({ isOpen, onClose }) {
 
         <div className="flex-1 space-y-1.5 p-4">
           <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-            GridOS • RS-02
+            UrjaSetu • RS-02
           </p>
           {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
             <NavLink

@@ -1,7 +1,7 @@
 import { GoogleGenAI, Type } from '@google/genai';
 import { AppError } from '../middleware/error.middleware.js';
 
-const DEFAULT_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const DEFAULT_MODEL = 'gemini-4-hydrogen';
 
 let cachedClient = null;
 let cachedApiKey = null;
@@ -28,7 +28,48 @@ export function isGeminiConfigured() {
 }
 
 export function getDefaultModel() {
-  return process.env.GEMINI_MODEL || DEFAULT_MODEL;
+  return process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
+}
+
+async function generateWithFallback({ model, contents, config }) {
+  const ai = getClient();
+  const fallbackModel = process.env.GEMINI_FALLBACK_MODEL?.trim();
+  const candidates =
+    fallbackModel && fallbackModel !== model ? [model, fallbackModel] : [model];
+
+  let lastError;
+  for (let i = 0; i < candidates.length; i += 1) {
+    const activeModel = candidates[i];
+    try {
+      const response = await ai.models.generateContent({
+        model: activeModel,
+        contents,
+        config,
+      });
+      return { response, usedModel: activeModel };
+    } catch (err) {
+      lastError = err;
+      const isTransient = err?.status === 503 || err?.status === 429;
+      if (!isTransient) throw err;
+
+      // Retry primary once after a short pause before trying fallback model
+      if (i === 0) {
+        await new Promise((r) => setTimeout(r, 800));
+        try {
+          const retryResponse = await ai.models.generateContent({
+            model: activeModel,
+            contents,
+            config,
+          });
+          return { response: retryResponse, usedModel: activeModel };
+        } catch (retryErr) {
+          lastError = retryErr;
+        }
+      }
+    }
+  }
+
+  throw lastError;
 }
 
 /**
@@ -45,14 +86,13 @@ export async function generateText({
     throw new AppError('A non-empty string prompt is required.', 400);
   }
 
-  const ai = getClient();
   const config = {
     temperature,
     ...(systemInstruction ? { systemInstruction } : {}),
     ...(maxOutputTokens ? { maxOutputTokens } : {}),
   };
 
-  const response = await ai.models.generateContent({
+  const { response, usedModel } = await generateWithFallback({
     model,
     contents: prompt,
     config,
@@ -60,7 +100,7 @@ export async function generateText({
 
   return {
     text: response.text || '',
-    model,
+    model: usedModel,
     usageMetadata: response.usageMetadata || null,
   };
 }
@@ -79,7 +119,6 @@ export async function generateStructuredJSON({
     throw new AppError('A non-empty string prompt is required.', 400);
   }
 
-  const ai = getClient();
   const config = {
     temperature,
     responseMimeType: 'application/json',
@@ -87,7 +126,7 @@ export async function generateStructuredJSON({
     ...(responseSchema ? { responseSchema } : {}),
   };
 
-  const response = await ai.models.generateContent({
+  const { response, usedModel } = await generateWithFallback({
     model,
     contents: prompt,
     config,
@@ -105,7 +144,7 @@ export async function generateStructuredJSON({
     return {
       data,
       rawText,
-      model,
+      model: usedModel,
       usageMetadata: response.usageMetadata || null,
     };
   } catch {
@@ -175,7 +214,7 @@ export async function analyzeGridWithGemini(gridContext) {
  */
 export async function askGridCopilot({ question, gridContext }) {
   const systemInstruction =
-    'You are the Team TechForce Renewable Grid Operations Copilot. Answer operator questions concisely (3-5 sentences or bullet points) using ONLY the provided live plant telemetry, energy mix, and active alerts. Cite exact plant names and MW numbers.';
+    'You are the UrjaSetu Renewable Grid Operations Copilot. Answer operator questions concisely (3-5 sentences or bullet points) using ONLY the provided live plant telemetry, energy mix, and active alerts. Cite exact plant names and MW numbers.';
 
   const prompt = `Live Grid Context:\n${JSON.stringify(
     gridContext,

@@ -142,7 +142,7 @@ router.post(
       prompt: prompt.trim(),
       systemInstruction:
         systemInstruction ||
-        'You are a concise, helpful engineering assistant for Team TechForce.',
+        'You are a concise, helpful engineering assistant for UrjaSetu (Team TechForce).',
     });
 
     return res.status(200).json({
