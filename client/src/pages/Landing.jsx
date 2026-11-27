@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   Activity,
   ArrowRight,
@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import api from '../api/axios';
 import Navbar from '../components/Navbar';
-import LoginModal from '../components/LoginModal';
+import AuthModal from '../components/AuthModal';
 import { useAuth } from '../context/AuthContext';
 import SparkleCursor from '../components/SparkleCursor';
 import RenewableShowcase from '../components/RenewableShowcase';
@@ -43,15 +43,15 @@ const HIGHLIGHTS = [
 export default function Landing() {
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
-  const [loginOpen, setLoginOpen] = useState(false);
+  const [auth, setAuth] = useState({ open: false, mode: 'login' });
   const [health, setHealth] = useState(null);
 
-  const openLogin = () => {
-    if (isAuthenticated) {
+  const openAuth = (mode) => {
+    if (mode === 'login' && isAuthenticated) {
       navigate('/dashboard');
       return;
     }
-    setLoginOpen(true);
+    setAuth({ open: true, mode });
   };
 
   useEffect(() => {
@@ -87,7 +87,10 @@ export default function Landing() {
         <Background3D />
       </Suspense>
       <SparkleCursor />
-      <Navbar onSignInClick={openLogin} />
+      <Navbar
+        onSignInClick={() => openAuth('login')}
+        onGetStartedClick={() => openAuth('register')}
+      />
 
       <main className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
         <div className="mx-auto max-w-3xl text-center">
@@ -128,20 +131,21 @@ export default function Landing() {
           <div className="mt-9 flex flex-wrap items-center justify-center gap-4">
             <button
               type="button"
-              onClick={openLogin}
+              onClick={() => openAuth('login')}
               className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-emerald-600/25 transition hover:bg-emerald-500"
             >
               <Activity className="h-4 w-4" />
               <span>{isAuthenticated ? 'Open Control Room' : 'Enter Control Room'}</span>
               <ArrowRight className="h-4 w-4" />
             </button>
-            <Link
-              to="/register"
+            <button
+              type="button"
+              onClick={() => openAuth('register')}
               className="inline-flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900 px-6 py-3 text-sm font-semibold text-slate-200 transition hover:border-slate-700 hover:bg-slate-800"
             >
               <ShieldCheck className="h-4 w-4 text-cyan-400" />
               <span>Operator Sign Up</span>
-            </Link>
+            </button>
           </div>
         </div>
 
@@ -172,7 +176,11 @@ export default function Landing() {
           <span>Open-Meteo Weather • MongoDB Atlas • @google/genai</span>
         </footer>
       </main>
-      <LoginModal open={loginOpen} onClose={() => setLoginOpen(false)} />
+      <AuthModal
+        open={auth.open}
+        onClose={() => setAuth((current) => ({ ...current, open: false }))}
+        initialMode={auth.mode}
+      />
     </div>
   );
 }

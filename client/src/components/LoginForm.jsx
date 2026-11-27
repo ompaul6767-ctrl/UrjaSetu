@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext';
 
 export default function LoginForm({
   onSuccess,
+  onSwitchMode,
   emailInputRef,
   titleId = 'login-heading',
   glass = false,
@@ -153,12 +154,22 @@ export default function LoginForm({
 
       <p className="mt-6 text-center text-sm text-slate-300">
         Need an operator account?{' '}
-        <Link
-          to="/register"
-          className="font-semibold text-emerald-400 hover:text-emerald-300"
-        >
-          Register here
-        </Link>
+        {onSwitchMode ? (
+          <button
+            type="button"
+            onClick={() => onSwitchMode('register')}
+            className="font-semibold text-emerald-400 hover:text-emerald-300"
+          >
+            Register here
+          </button>
+        ) : (
+          <Link
+            to="/register"
+            className="font-semibold text-emerald-400 hover:text-emerald-300"
+          >
+            Register here
+          </Link>
+        )}
       </p>
     </>
   );

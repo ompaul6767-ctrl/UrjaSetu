@@ -1,18 +1,25 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { X } from 'lucide-react';
 import LoginForm from './LoginForm';
+import RegisterForm from './RegisterForm';
 
-export default function LoginModal({ open, onClose }) {
+export default function AuthModal({ open, onClose, initialMode }) {
   const dialogRef = useRef(null);
   const emailInputRef = useRef(null);
+  const nameInputRef = useRef(null);
   const onCloseRef = useRef(onClose);
   const prefersReducedMotion = useReducedMotion();
   const navigate = useNavigate();
+  const [mode, setMode] = useState(initialMode || 'login');
 
   onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (open) setMode(initialMode || 'login');
+  }, [open, initialMode]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -20,7 +27,6 @@ export default function LoginModal({ open, onClose }) {
     const previousFocus = document.activeElement;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    emailInputRef.current?.focus();
 
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
@@ -54,10 +60,21 @@ export default function LoginModal({ open, onClose }) {
     };
   }, [open]);
 
+  useEffect(() => {
+    if (!open) return;
+    if (mode === 'register') {
+      nameInputRef.current?.focus();
+    } else {
+      emailInputRef.current?.focus();
+    }
+  }, [open, mode]);
+
   const handleSuccess = () => {
     onClose();
     navigate('/dashboard', { replace: true });
   };
+
+  const headingId = mode === 'register' ? 'register-heading' : 'login-heading';
 
   return createPortal(
     <AnimatePresence>
@@ -76,9 +93,9 @@ export default function LoginModal({ open, onClose }) {
             ref={dialogRef}
             role="dialog"
             aria-modal="true"
-            aria-labelledby="login-heading"
+            aria-labelledby={headingId}
             tabIndex={-1}
-            className="relative my-auto w-[92vw] max-w-md overflow-hidden rounded-3xl border border-white/20 bg-white/10 p-6 shadow-2xl shadow-black/40 backdrop-blur-xl sm:p-8"
+            className="relative my-auto max-h-[90vh] w-[92vw] max-w-md overflow-y-auto rounded-3xl border border-white/20 bg-white/10 p-6 shadow-2xl shadow-black/40 backdrop-blur-xl sm:p-8"
             initial={{ opacity: 0, scale: prefersReducedMotion ? 1 : 0.95, y: prefersReducedMotion ? 0 : 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: prefersReducedMotion ? 1 : 0.95, y: prefersReducedMotion ? 0 : 20 }}
@@ -92,17 +109,53 @@ export default function LoginModal({ open, onClose }) {
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close sign in"
+              aria-label="Close authentication dialog"
               className="absolute right-4 top-4 z-10 rounded-lg p-2 text-slate-300 transition hover:bg-white/10 hover:text-white"
             >
               <X className="h-5 w-5" />
             </button>
             <div className="relative">
-              <LoginForm
-                onSuccess={handleSuccess}
-                emailInputRef={emailInputRef}
-                glass
-              />
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={mode}
+                  onAnimationComplete={() => {
+                    if (mode === 'register') {
+                      nameInputRef.current?.focus();
+                    } else {
+                      emailInputRef.current?.focus();
+                    }
+                  }}
+                  initial={prefersReducedMotion ? false : { opacity: 0, x: 12 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={
+                    prefersReducedMotion
+                      ? { opacity: 1, x: 0 }
+                      : { opacity: 0, x: -12 }
+                  }
+                  transition={{
+                    duration: prefersReducedMotion ? 0 : 0.2,
+                    ease: 'easeOut',
+                  }}
+                >
+                  {mode === 'register' ? (
+                    <RegisterForm
+                      onSuccess={handleSuccess}
+                      onSwitchMode={setMode}
+                      nameInputRef={nameInputRef}
+                      titleId={headingId}
+                      glass
+                    />
+                  ) : (
+                    <LoginForm
+                      onSuccess={handleSuccess}
+                      onSwitchMode={setMode}
+                      emailInputRef={emailInputRef}
+                      titleId={headingId}
+                      glass
+                    />
+                  )}
+                </motion.div>
+              </AnimatePresence>
             </div>
           </motion.div>
         </motion.div>

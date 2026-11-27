@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion, useReducedMotion } from 'framer-motion';
+import { motion, useInView, useReducedMotion } from 'framer-motion';
 import {
   Activity,
   ArrowRight,
@@ -14,11 +14,18 @@ import {
   Wind,
 } from 'lucide-react';
 import { SOURCE_META } from '../utils/energyTheme';
+import RevealWrapper from './reveals/RevealWrapper';
+import BiomassConnector from './connectors/BiomassConnector';
+import HydroConnector from './connectors/HydroConnector';
+import { curvePath, MobileConnector, pointInDiagram } from './connectors/utils';
+import SolarConnector from './connectors/SolarConnector';
+import WindConnector from './connectors/WindConnector';
 
 const SOURCES = [
   {
     number: '01',
     type: 'solar',
+    reveal: 'solar',
     title: 'Solar Energy',
     tagline: 'Harnessing the Power of the Sun',
     image: '/images/solar.jpg',
@@ -31,6 +38,7 @@ const SOURCES = [
   {
     number: '02',
     type: 'wind',
+    reveal: 'wind',
     title: 'Wind Energy',
     tagline: 'Turning Nature into Power',
     image: '/images/wind.jpg',
@@ -43,6 +51,7 @@ const SOURCES = [
   {
     number: '03',
     type: 'hydro',
+    reveal: 'hydro',
     title: 'Hydro Energy',
     tagline: 'Generating Power from Flowing Water',
     image: '/images/hydro.jpg',
@@ -55,6 +64,7 @@ const SOURCES = [
   {
     number: '04',
     type: 'biomass',
+    reveal: 'biomass',
     title: 'Biomass Energy',
     tagline: 'Transforming Organic Waste into Energy',
     image: '/images/biomass.jpg',
@@ -81,10 +91,6 @@ function SourceRow({ source, index }) {
 
   return (
     <motion.article
-      initial={reduceMotion ? false : { opacity: 0, x: index % 2 === 0 ? -48 : 48 }}
-      whileInView={{ opacity: 1, x: 0 }}
-      viewport={{ once: true, amount: 0.3 }}
-      transition={{ duration: 0.75, ease: 'easeOut' }}
       whileHover={reduceMotion ? undefined : { y: -4, boxShadow: `0 24px 70px ${meta.color}26` }}
       className={`group grid items-stretch overflow-hidden rounded-3xl border border-slate-800/80 bg-slate-900/65 backdrop-blur-sm lg:grid-cols-2 ${
         index % 2 === 1 ? 'lg:[&>.source-image]:order-2' : ''
@@ -167,9 +173,72 @@ function SourceRow({ source, index }) {
 
 export default function RenewableShowcase() {
   const reduceMotion = useReducedMotion();
+  const diagramRef = useRef(null);
+  const sourceGridRef = useRef(null);
+  const sourceCardRefs = useRef([]);
+  const hubRef = useRef(null);
+  const pulseTimeoutRef = useRef(null);
+  const pulseIdRef = useRef(0);
+  const [connectorLayout, setConnectorLayout] = useState({ width: 0, height: 0, paths: [], mobilePath: null });
+  const [isDesktop, setIsDesktop] = useState(false);
+  const [hubPulse, setHubPulse] = useState(null);
+  const entered = useInView(diagramRef, { once: true, amount: 0.3 });
+  const inView = useInView(diagramRef, { amount: 0.3 });
+  const active = entered && inView && !reduceMotion;
+
+  useLayoutEffect(() => {
+    const diagram = diagramRef.current;
+    if (!diagram) return undefined;
+
+    const measure = () => {
+      const sourceGrid = sourceGridRef.current;
+      const hub = hubRef.current;
+      if (!sourceGrid || !hub || sourceCardRefs.current.some((card) => !card)) return;
+
+      const diagramBounds = diagram.getBoundingClientRect();
+      setIsDesktop(window.matchMedia('(min-width: 768px)').matches);
+      const paths = SOURCES.map((_, index) => {
+        const start = pointInDiagram(sourceCardRefs.current[index], diagram, 0.5, 'bottom');
+        const end = pointInDiagram(hub, diagram, 0.2 + index * 0.2, 'top');
+        return { d: curvePath(start, end), start, end };
+      });
+      const mobileStart = pointInDiagram(sourceGrid, diagram, 0.5, 'bottom');
+      const mobileEnd = pointInDiagram(hub, diagram, 0.5, 'top');
+
+      setConnectorLayout({
+        width: diagramBounds.width,
+        height: diagramBounds.height,
+        paths,
+        mobilePath: { d: curvePath(mobileStart, mobileEnd), start: mobileStart, end: mobileEnd },
+      });
+    };
+
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    [diagram, sourceGridRef.current, hubRef.current, ...sourceCardRefs.current].forEach((element) => {
+      if (element) observer?.observe(element);
+    });
+    window.addEventListener('resize', measure);
+    measure();
+
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, []);
+
+  useEffect(() => () => clearTimeout(pulseTimeoutRef.current), []);
+
+  const pulseHub = (color) => {
+    setHubPulse({ color, id: pulseIdRef.current + 1 });
+    pulseIdRef.current += 1;
+    clearTimeout(pulseTimeoutRef.current);
+    pulseTimeoutRef.current = setTimeout(() => setHubPulse(null), 400);
+  };
+  const desktopActive = active && isDesktop;
+  const mobileActive = active && !isDesktop;
 
   return (
-    <section aria-labelledby="renewable-showcase-heading" className="mt-24 sm:mt-28">
+    <section aria-labelledby="renewable-showcase-heading" className="mt-24 overflow-x-clip sm:mt-28">
       <motion.header
         initial={reduceMotion ? false : { opacity: 0, y: 24 }}
         whileInView={{ opacity: 1, y: 0 }}
@@ -199,13 +268,21 @@ export default function RenewableShowcase() {
         </p>
       </motion.header>
 
-      <div className="relative mt-12 space-y-6 sm:mt-16 sm:space-y-8">
+      <div className="relative mt-12 space-y-6 overflow-x-clip sm:mt-16 sm:space-y-8">
         <div className="absolute bottom-16 left-1/2 top-16 hidden w-px -translate-x-1/2 bg-gradient-to-b from-amber-400/60 via-cyan-400/50 to-violet-400/60 lg:block" aria-hidden="true">
           {[16, 38, 62, 84].map((top) => (
             <span key={top} className="absolute h-2.5 w-2.5 -translate-x-1/2 rounded-full border-2 border-slate-950 bg-emerald-400 shadow-[0_0_18px_#34d399]" style={{ left: '50%', top: `${top}%` }} />
           ))}
         </div>
-        {SOURCES.map((source, index) => <SourceRow key={source.type} source={source} index={index} />)}
+        {SOURCES.map((source, index) => (
+          <RevealWrapper
+            key={source.type}
+            type={source.reveal}
+            direction={index % 2 === 0 ? 'ltr' : 'rtl'}
+          >
+            <SourceRow source={source} index={index} />
+          </RevealWrapper>
+        ))}
       </div>
 
       <motion.div
@@ -222,13 +299,19 @@ export default function RenewableShowcase() {
           </p>
         </div>
 
-        <div className="mt-8">
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div ref={diagramRef} className="relative mt-8">
+          <div ref={sourceGridRef} className="relative z-10 grid grid-cols-2 gap-3 md:grid-cols-4">
             {SOURCES.map((source) => {
               const Icon = source.icon;
               const meta = SOURCE_META[source.type];
               return (
-                <div key={source.type} className="flex flex-col items-center gap-2 rounded-2xl border border-slate-800 bg-slate-950/70 p-4">
+                <div
+                  key={source.type}
+                  ref={(element) => {
+                    sourceCardRefs.current[SOURCES.indexOf(source)] = element;
+                  }}
+                  className="flex flex-col items-center gap-2 rounded-2xl border border-slate-800 bg-slate-950/70 p-4"
+                >
                   <div className="flex h-12 w-12 items-center justify-center rounded-xl" style={{ backgroundColor: `${meta.color}18`, color: meta.color }}>
                     <Icon className="h-6 w-6" />
                   </div>
@@ -238,30 +321,72 @@ export default function RenewableShowcase() {
             })}
           </div>
 
-          <svg aria-hidden="true" viewBox="0 0 800 120" className="mx-auto hidden w-full max-w-4xl md:block">
-            {[0, 1, 2, 3].map((position) => (
-              <path
-                key={position}
-                d={position < 2
-                  ? `M ${90 + position * 220} 0 C ${180 + position * 150} 65, 340 42, 400 100`
-                  : `M ${710 - (position - 2) * 220} 0 C ${620 - (position - 2) * 150} 65, 460 42, 400 100`}
-                fill="none"
-                stroke={SOURCE_META[SOURCES[position].type].color}
-                strokeWidth="2"
-                strokeDasharray="7 9"
-                opacity="0.75"
-              >
-                <animate attributeName="stroke-dashoffset" values={reduceMotion ? '0' : '32;0'} dur="2.4s" repeatCount={reduceMotion ? '0' : 'indefinite'} />
-              </path>
-            ))}
-          </svg>
+          {connectorLayout.paths.length > 0 && connectorLayout.mobilePath && (
+            <svg
+              aria-hidden="true"
+              viewBox={`0 0 ${connectorLayout.width} ${connectorLayout.height}`}
+              preserveAspectRatio="none"
+              className="pointer-events-none absolute inset-0 z-0 h-full w-full overflow-visible"
+            >
+              {isDesktop && (
+                <g className="hidden md:block">
+                  {SOURCES.map((source, index) => {
+                    const Connector = [
+                      SolarConnector,
+                      WindConnector,
+                      HydroConnector,
+                      BiomassConnector,
+                    ][index];
+                    const path = connectorLayout.paths[index];
+                    return (
+                      <Connector
+                        key={source.type}
+                        d={path.d}
+                        start={path.start}
+                        end={path.end}
+                        color={SOURCE_META[source.type].color}
+                        entered={entered}
+                        active={desktopActive}
+                        delay={index * 0.25}
+                        reducedMotion={reduceMotion}
+                        onArrive={() => pulseHub(SOURCE_META[source.type].color)}
+                      />
+                    );
+                  })}
+                </g>
+              )}
+              <MobileConnector
+                d={connectorLayout.mobilePath.d}
+                colors={SOURCES.map((source) => SOURCE_META[source.type].color)}
+                active={mobileActive}
+                entered={entered}
+                reducedMotion={reduceMotion}
+                onArrive={pulseHub}
+              />
+            </svg>
+          )}
 
-          <div className="mx-auto mt-4 max-w-md md:-mt-2">
-            <div className="relative rounded-2xl border border-emerald-400/30 bg-slate-950 px-5 py-5 text-center shadow-[0_0_45px_rgba(16,185,129,0.12)]">
+          <div className="mx-auto mt-6 max-w-md md:mt-40">
+            <motion.div
+              ref={hubRef}
+              className="relative z-10 rounded-2xl border bg-slate-950 px-5 py-5 text-center"
+              style={{ borderColor: 'rgba(52,211,153,0.3)', boxShadow: '0 0 45px rgba(16,185,129,0.12)' }}
+            >
+              {hubPulse && (
+                <motion.span
+                  key={hubPulse.id}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 rounded-2xl border"
+                  style={{ borderColor: `${hubPulse.color}99`, boxShadow: `0 0 24px ${hubPulse.color}55` }}
+                  initial={{ opacity: 0, scale: 0.98 }}
+                  animate={{ opacity: [0, 0.85, 0], scale: [0.98, 1, 1.02] }}
+                  transition={{ duration: 0.4, ease: 'easeInOut' }}
+                />
+              )}
               <Network className="mx-auto h-7 w-7 text-emerald-400" aria-hidden="true" />
               <p className="mt-2 text-lg font-bold text-white">UrjaSetu</p>
               <p className="mt-1 text-xs text-slate-400">Unified Dashboard</p>
-            </div>
+            </motion.div>
           </div>
         </div>
 
