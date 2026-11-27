@@ -23,7 +23,7 @@ function signToken(user) {
  * POST /api/auth/register
  */
 export const register = asyncHandler(async (req, res) => {
-  const { name, email, password } = req.body;
+  const { name, email, password, role = 'operator' } = req.body;
 
   if (!name?.trim() || !email?.trim() || !password) {
     throw new AppError('Name, email, and password are required.', 400);
@@ -31,6 +31,15 @@ export const register = asyncHandler(async (req, res) => {
 
   if (password.length < 6) {
     throw new AppError('Password must be at least 6 characters long.', 400);
+  }
+
+  const allowedSelfRoles = ['operator', 'manager'];
+  const assignedRole = allowedSelfRoles.includes(role) ? role : null;
+  if (!assignedRole) {
+    throw new AppError(
+      'Invalid role. Choose either "operator" or "manager".',
+      400
+    );
   }
 
   const normalizedEmail = email.trim().toLowerCase();
@@ -46,7 +55,7 @@ export const register = asyncHandler(async (req, res) => {
     name: name.trim(),
     email: normalizedEmail,
     passwordHash,
-    role: 'operator',
+    role: assignedRole,
   });
 
   const token = signToken(user);

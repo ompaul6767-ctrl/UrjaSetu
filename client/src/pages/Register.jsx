@@ -13,6 +13,7 @@ export default function Register() {
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [role, setRole] = useState('operator');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -34,7 +35,7 @@ export default function Register() {
 
     setSubmitting(true);
     try {
-      await register({ name, email, password });
+      await register({ name, email, password, role });
       showToast({
         variant: 'success',
         title: 'Account ready',
@@ -104,6 +105,28 @@ export default function Register() {
                 placeholder="you@techforce.dev"
                 className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
               />
+            </div>
+
+            <div>
+              <label
+                htmlFor="reg-role"
+                className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-slate-300"
+              >
+                Access Role
+              </label>
+              <select
+                id="reg-role"
+                value={role}
+                onChange={(e) => setRole(e.target.value)}
+                className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none"
+              >
+                <option value="operator">
+                  Grid Operator (Monitor, Simulate, AI Copilot)
+                </option>
+                <option value="manager">
+                  Plant Manager (Operator + Add/Edit Units & Manual Readings)
+                </option>
+              </select>
             </div>
 
             <div>
