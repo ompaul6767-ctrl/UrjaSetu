@@ -78,7 +78,7 @@ if (hasClientBundle) {
   app.get('/', (_req, res) => {
     res.json({
       success: true,
-      message: 'UrjaSetu RS-02 Renewable Grid Monitoring API — Team TechForce',
+      message: 'UrjaSetu Multi-Source Renewable Grid Monitoring API',
       docs: {
         health: '/api/health',
         auth: '/api/auth',

@@ -1,4 +1,4 @@
-# UrjaSetu — RS-02 Multi-Source Renewable Monitor (Team TechForce)
+# UrjaSetu — Multi-Source Renewable Grid Monitor
 
 Integrated monitoring platform consolidating real-time generation data from **Solar, Wind, Hydro, Biomass, Geothermal, and other renewable sources** with centralized output, efficiency, **grid balance (Supply vs Demand)**, anomaly detection, judge demo simulations, and a server-side **Gemini AI Grid Operations Copilot**.
 

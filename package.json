@@ -2,7 +2,7 @@
   "name": "urjasetu-monorepo",
   "version": "1.0.0",
   "private": true,
-  "description": "UrjaSetu RS-02 Multi-Source Renewable Energy Monitoring Platform",
+  "description": "UrjaSetu Multi-Source Renewable Energy Monitoring Platform",
   "type": "module",
   "scripts": {
     "build": "npm --prefix server install && npm --prefix client install && npm --prefix client run build",

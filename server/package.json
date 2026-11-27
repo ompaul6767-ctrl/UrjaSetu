@@ -1,7 +1,7 @@
 {
   "name": "techforce-server",
   "version": "1.0.0",
-  "description": "Avishkaar Season 4 Hackathon Base Backend (Express + MongoDB + Gemini SDK)",
+  "description": "UrjaSetu Multi-Source Renewable Grid Monitoring API",
   "type": "module",
   "main": "server.js",
   "scripts": {
