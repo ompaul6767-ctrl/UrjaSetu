@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { animate, motion, useMotionValue, useTransform } from 'framer-motion';
 
 const randomBetween = (min, max) => min + Math.random() * (max - min);
@@ -22,19 +22,16 @@ function createParticles(dropCount, bubbleCount) {
   };
 }
 
-export default function HydroReveal({ children, direction, started, forced, done, reduceMotion, onFinish }) {
+export default function HydroReveal({ children, direction, started, done, playKey, reduceMotion, onFinish }) {
   const reverse = direction === 'rtl';
   const waterProgress = useMotionValue(0);
   const maskPosition = useTransform(waterProgress, (value) => `${value}%`);
-  const [particles, setParticles] = useState({ drops: [], bubbles: [] });
-  const visible = forced || done;
-
-  useEffect(() => {
-    if (reduceMotion) return undefined;
-    const small = window.matchMedia('(max-width: 639px)').matches;
-    setParticles(createParticles(small ? 11 : 22, small ? 5 : 9));
-    return undefined;
-  }, [reduceMotion]);
+  const particles = useMemo(() => {
+    if (reduceMotion) return { drops: [], bubbles: [] };
+    const small = typeof window !== 'undefined' && window.matchMedia('(max-width: 639px)').matches;
+    return createParticles(small ? 11 : 22, small ? 5 : 9);
+  }, [playKey, reduceMotion]);
+  const visible = done;
 
   useEffect(() => {
     if (!started || reduceMotion || visible) return undefined;

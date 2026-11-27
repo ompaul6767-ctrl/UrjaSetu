@@ -130,7 +130,7 @@ function SourceRow({ source, index }) {
       <motion.div
         initial={reduceMotion ? false : 'hidden'}
         whileInView="visible"
-        viewport={{ once: true, amount: 0.3 }}
+        viewport={{ amount: 0.3 }}
         variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.08 } } }}
         className="flex flex-col justify-center p-6 sm:p-8 lg:p-10"
       >
@@ -179,12 +179,27 @@ export default function RenewableShowcase() {
   const hubRef = useRef(null);
   const pulseTimeoutRef = useRef(null);
   const pulseIdRef = useRef(0);
+  const diagramWasInViewRef = useRef(false);
   const [connectorLayout, setConnectorLayout] = useState({ width: 0, height: 0, paths: [], mobilePath: null });
+  const [connectorPlayKey, setConnectorPlayKey] = useState(0);
+  const [diagramEntered, setDiagramEntered] = useState(false);
   const [isDesktop, setIsDesktop] = useState(false);
   const [hubPulse, setHubPulse] = useState(null);
-  const entered = useInView(diagramRef, { once: true, amount: 0.3 });
   const inView = useInView(diagramRef, { amount: 0.3 });
-  const active = entered && inView && !reduceMotion;
+  const outOfResetZone = !useInView(diagramRef, { amount: 0, margin: '-10% 0px' });
+  const active = inView && !reduceMotion;
+
+  useEffect(() => {
+    if (inView && !diagramWasInViewRef.current) {
+      setConnectorPlayKey((key) => key + 1);
+      setDiagramEntered(true);
+    }
+    diagramWasInViewRef.current = inView;
+  }, [inView]);
+
+  useEffect(() => {
+    if (outOfResetZone) setDiagramEntered(false);
+  }, [outOfResetZone]);
 
   useLayoutEffect(() => {
     const diagram = diagramRef.current;
@@ -323,6 +338,7 @@ export default function RenewableShowcase() {
 
           {connectorLayout.paths.length > 0 && connectorLayout.mobilePath && (
             <svg
+              key={connectorPlayKey}
               aria-hidden="true"
               viewBox={`0 0 ${connectorLayout.width} ${connectorLayout.height}`}
               preserveAspectRatio="none"
@@ -345,7 +361,7 @@ export default function RenewableShowcase() {
                         start={path.start}
                         end={path.end}
                         color={SOURCE_META[source.type].color}
-                        entered={entered}
+                        entered={diagramEntered}
                         active={desktopActive}
                         delay={index * 0.25}
                         reducedMotion={reduceMotion}
@@ -359,7 +375,7 @@ export default function RenewableShowcase() {
                 d={connectorLayout.mobilePath.d}
                 colors={SOURCES.map((source) => SOURCE_META[source.type].color)}
                 active={mobileActive}
-                entered={entered}
+                entered={diagramEntered}
                 reducedMotion={reduceMotion}
                 onArrive={pulseHub}
               />

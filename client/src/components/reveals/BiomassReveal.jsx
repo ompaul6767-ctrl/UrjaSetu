@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
 
 const randomBetween = (min, max) => min + Math.random() * (max - min);
@@ -33,17 +33,14 @@ const LEAVES = [
   { x: '90%', y: '35%', rotate: 40 }, { x: '82%', y: '17%', rotate: -30 },
 ];
 
-export default function BiomassReveal({ children, direction, started, forced, done, reduceMotion, onFinish }) {
+export default function BiomassReveal({ children, direction, started, done, playKey, reduceMotion, onFinish }) {
   const reverse = direction === 'rtl';
-  const [particles, setParticles] = useState({ embers: [], seeds: [] });
-  const visible = forced || done;
-
-  useEffect(() => {
-    if (reduceMotion) return undefined;
-    const small = window.matchMedia('(max-width: 639px)').matches;
-    setParticles(createParticles(small ? 12 : 24, small ? 4 : 8));
-    return undefined;
-  }, [reduceMotion]);
+  const particles = useMemo(() => {
+    if (reduceMotion) return { embers: [], seeds: [] };
+    const small = typeof window !== 'undefined' && window.matchMedia('(max-width: 639px)').matches;
+    return createParticles(small ? 12 : 24, small ? 4 : 8);
+  }, [playKey, reduceMotion]);
+  const visible = done;
 
   useEffect(() => {
     if (!started || reduceMotion || visible) return undefined;

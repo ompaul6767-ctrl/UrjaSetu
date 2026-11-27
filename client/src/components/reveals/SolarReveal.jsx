@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { animate, motion, useMotionValue, useTransform } from 'framer-motion';
 
 const randomBetween = (min, max) => min + Math.random() * (max - min);
@@ -19,19 +19,17 @@ function createMotes(count) {
   }));
 }
 
-export default function SolarReveal({ children, direction, started, forced, done, reduceMotion, onFinish }) {
+export default function SolarReveal({ children, direction, started, done, playKey, reduceMotion, onFinish }) {
   const reverse = direction === 'rtl';
   const radius = useMotionValue(0);
   const radiusVariable = useTransform(radius, (value) => `${value}%`);
-  const [motes, setMotes] = useState([]);
-  const visible = forced || done;
+  const motes = useMemo(() => {
+    if (reduceMotion) return [];
+    const small = typeof window !== 'undefined' && window.matchMedia('(max-width: 639px)').matches;
+    return createMotes(small ? 12 : 24);
+  }, [playKey, reduceMotion]);
+  const visible = done;
   const corner = `${reverse ? '100%' : '0%'} 0%`;
-
-  useEffect(() => {
-    if (reduceMotion) return undefined;
-    setMotes(createMotes(window.matchMedia('(max-width: 639px)').matches ? 12 : 24));
-    return undefined;
-  }, [reduceMotion]);
 
   useEffect(() => {
     if (!started || reduceMotion || visible) return undefined;

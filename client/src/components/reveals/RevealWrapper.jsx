@@ -16,10 +16,13 @@ export default function RevealWrapper({ type, direction = 'ltr', children }) {
   const containerRef = useRef(null);
   const startTimerRef = useRef(null);
   const fallbackTimerRef = useRef(null);
-  const inView = useInView(containerRef, { once: true, amount: 0.35 });
+  const wasInViewRef = useRef(false);
+  const inView = useInView(containerRef, { amount: 0.35 });
+  const inResetZone = useInView(containerRef, { amount: 0, margin: '-10% 0px' });
   const reduceMotion = useReducedMotion();
+  const reduceMotionRef = useRef(reduceMotion);
+  const [playKey, setPlayKey] = useState(0);
   const [started, setStarted] = useState(false);
-  const [forced, setForced] = useState(false);
   const [done, setDone] = useState(false);
   const Reveal = REVEALS[type];
 
@@ -32,30 +35,56 @@ export default function RevealWrapper({ type, direction = 'ltr', children }) {
   }, []);
 
   useEffect(() => {
-    if (!inView) return undefined;
+    reduceMotionRef.current = reduceMotion;
+  }, [reduceMotion]);
 
-    startTimerRef.current = window.setTimeout(() => setStarted(true), reduceMotion ? 0 : 1500);
-    if (!reduceMotion) {
-      fallbackTimerRef.current = window.setTimeout(() => {
+  useEffect(() => {
+    if (inView && !wasInViewRef.current) {
+      setPlayKey((key) => key + 1);
+      setStarted(false);
+      setDone(false);
+      startTimerRef.current = window.setTimeout(() => {
         setStarted(true);
-        setForced(true);
-        setDone(true);
-      }, 4500);
+        if (reduceMotionRef.current) setDone(true);
+      }, reduceMotionRef.current ? 0 : 300);
     }
+    wasInViewRef.current = inView;
 
     return () => {
       window.clearTimeout(startTimerRef.current);
-      window.clearTimeout(fallbackTimerRef.current);
     };
-  }, [inView, reduceMotion]);
+  }, [inView]);
+
+  useEffect(() => {
+    if (!inResetZone) {
+      window.clearTimeout(startTimerRef.current);
+      window.clearTimeout(fallbackTimerRef.current);
+      setStarted(false);
+      setDone(false);
+    }
+  }, [inResetZone]);
+
+  useEffect(() => {
+    if (!inView || playKey === 0 || done) return undefined;
+
+    fallbackTimerRef.current = window.setTimeout(() => {
+      if (inView) {
+        setStarted(true);
+        setDone(true);
+      }
+    }, 4500);
+
+    return () => window.clearTimeout(fallbackTimerRef.current);
+  }, [done, inView, playKey]);
 
   return (
     <div ref={containerRef} className="relative isolate overflow-x-clip" style={{ perspective: '900px' }}>
       <Reveal
+        key={playKey}
         direction={direction}
         started={started}
-        forced={forced}
         done={done}
+        playKey={playKey}
         reduceMotion={reduceMotion}
         onFinish={finish}
       >

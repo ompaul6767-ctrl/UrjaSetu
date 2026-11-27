@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { animate, motion, useMotionValue, useTransform } from 'framer-motion';
 
 const PATHS = [
@@ -38,21 +38,20 @@ function createParticles(count, distance) {
   });
 }
 
-export default function WindReveal({ children, direction, started, forced, done, reduceMotion, onFinish }) {
+export default function WindReveal({ children, direction, started, done, playKey, reduceMotion, onFinish }) {
   const reverse = direction === 'rtl';
   const progress = useMotionValue(0);
   const progressVariable = useTransform(progress, (value) => `${value}%`);
-  const [particles, setParticles] = useState([]);
-  const [distance, setDistance] = useState(0);
-  const visible = forced || done;
-
-  useEffect(() => {
-    if (reduceMotion) return undefined;
-    const width = document.documentElement.clientWidth;
-    setDistance(width);
-    setParticles(createParticles(window.matchMedia('(max-width: 639px)').matches ? 11 : 24, width));
-    return undefined;
-  }, [reduceMotion]);
+  const { particles, distance } = useMemo(() => {
+    if (reduceMotion) return { particles: [], distance: 0 };
+    const width = typeof document === 'undefined' ? 0 : document.documentElement.clientWidth;
+    const small = typeof window !== 'undefined' && window.matchMedia('(max-width: 639px)').matches;
+    return {
+      particles: createParticles(small ? 11 : 24, width),
+      distance: width,
+    };
+  }, [playKey, reduceMotion]);
+  const visible = done;
 
   useEffect(() => {
     if (!started || reduceMotion || visible) return undefined;
