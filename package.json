@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "description": "UrjaSetu Multi-Source Renewable Energy Monitoring Platform",
+  "homepage": "https://urjasetu.techforce4u.xyz/",
   "type": "module",
   "scripts": {
     "build": "npm --prefix server install && npm --prefix client install && npm --prefix client run build",
