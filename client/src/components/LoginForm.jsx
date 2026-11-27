@@ -129,7 +129,7 @@ export default function LoginForm({
 
       <div className={`mt-5 border-t pt-4 ${glass ? 'border-white/10' : 'border-slate-800'}`}>
         <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-300">
-          1-Click Judge Demo Accounts
+          Quick Demo Accounts
         </p>
         <div className="grid grid-cols-2 gap-2">
           <button

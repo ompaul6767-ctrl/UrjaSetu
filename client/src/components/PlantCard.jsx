@@ -45,7 +45,9 @@ export default function PlantCard({
     plant.ratedCapacityMW > 0
       ? Math.min(
           100,
-          Number(((plant.currentOutputMW || 0) / plant.ratedCapacityMW) * 100).toFixed(1)
+          Number(
+            (((plant.currentOutputMW || 0) / plant.ratedCapacityMW) * 100).toFixed(1)
+          )
         )
       : 0;
 

@@ -24,7 +24,7 @@ const HIGHLIGHTS = [
     icon: SunMedium,
     title: 'Multi-Source Telemetry',
     description:
-      'Consolidates Solar, Wind, Hydro, and Biomass generation units into a single 24-hour control room curve.',
+      'Consolidates Solar, Wind, Hydro, Biomass, and Geothermal generation units into a single 24-hour control room curve.',
   },
   {
     icon: Wind,

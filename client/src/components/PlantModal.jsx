@@ -127,7 +127,7 @@ export default function PlantModal({ isOpen, plant, onClose, onSave }) {
               <input
                 type="number"
                 step="0.1"
-                min="1"
+                min="0.1"
                 required
                 value={form.ratedCapacityMW}
                 onChange={(e) =>
