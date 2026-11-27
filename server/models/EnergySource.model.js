@@ -35,6 +35,15 @@ const energySourceSchema = new mongoose.Schema(
       min: 0,
       max: 100,
     },
+    lastReadingSource: {
+      type: String,
+      enum: ['weather_api', 'diurnal_fallback', 'manual_entry', 'simulated'],
+      default: 'weather_api',
+    },
+    manualOverrideUntil: {
+      type: Date,
+      default: null,
+    },
     lastUpdated: {
       type: Date,
       default: Date.now,

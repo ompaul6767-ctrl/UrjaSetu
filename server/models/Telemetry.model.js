@@ -18,11 +18,21 @@ const telemetrySchema = new mongoose.Schema(
       required: true,
       min: 0,
     },
+    expectedOutputMW: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
     efficiencyPercent: {
       type: Number,
       required: true,
       min: 0,
       max: 100,
+    },
+    readingSource: {
+      type: String,
+      enum: ['weather_api', 'diurnal_fallback', 'manual_entry', 'simulated'],
+      default: 'weather_api',
     },
     gridFrequencyHz: {
       type: Number,
