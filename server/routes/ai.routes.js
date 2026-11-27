@@ -5,8 +5,6 @@ import Alert from '../models/Alert.model.js';
 import {
   analyzeGridWithGemini,
   askGridCopilot,
-  generateStructuredJSON,
-  generateText,
   getDefaultModel,
   isGeminiConfigured,
 } from '../services/gemini.service.js';
@@ -52,7 +50,6 @@ async function buildLiveGridContext() {
 
 /**
  * GET /api/ai/status
- * Protected readiness check (never leaks API key).
  */
 router.get('/status', (_req, res) => {
   res.status(200).json({
@@ -64,7 +61,7 @@ router.get('/status', (_req, res) => {
 
 /**
  * POST /api/ai/analyze-grid
- * Structured Gemini executive grid health analysis & dispatch recommendations.
+ * Structured Gemini executive grid health, grid balance & dispatch recommendations.
  */
 router.post(
   '/analyze-grid',
@@ -103,53 +100,6 @@ router.post(
       success: true,
       model: result.model,
       answer: result.text,
-      usageMetadata: result.usageMetadata,
-    });
-  })
-);
-
-/**
- * POST /api/ai/test
- * General-purpose protected Gemini test endpoint.
- */
-router.post(
-  '/test',
-  asyncHandler(async (req, res) => {
-    const { prompt, systemInstruction, jsonMode = false } = req.body;
-
-    if (!prompt?.trim()) {
-      throw new AppError('Please provide a prompt to test the AI service.', 400);
-    }
-
-    if (jsonMode) {
-      const result = await generateStructuredJSON({
-        prompt: prompt.trim(),
-        systemInstruction:
-          systemInstruction ||
-          'Return a concise JSON object with keys: summary (string), highlights (array of strings), confidence (number 0-1).',
-      });
-
-      return res.status(200).json({
-        success: true,
-        mode: 'json',
-        model: result.model,
-        output: result.data,
-        usageMetadata: result.usageMetadata,
-      });
-    }
-
-    const result = await generateText({
-      prompt: prompt.trim(),
-      systemInstruction:
-        systemInstruction ||
-        'You are a concise, helpful engineering assistant for UrjaSetu (Team TechForce).',
-    });
-
-    return res.status(200).json({
-      success: true,
-      mode: 'text',
-      model: result.model,
-      output: result.text,
       usageMetadata: result.usageMetadata,
     });
   })
