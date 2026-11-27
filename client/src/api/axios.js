@@ -1,10 +1,17 @@
 import axios from 'axios';
 
+function resolveApiBaseUrl() {
+  const raw = import.meta.env.VITE_API_URL?.trim();
+  if (!raw) {
+    return import.meta.env.PROD ? '/api' : 'http://localhost:5000/api';
+  }
+  const cleaned = raw.replace(/\/+$/, '');
+  return cleaned.endsWith('/api') ? cleaned : `${cleaned}/api`;
+}
+
 const api = axios.create({
-  baseURL:
-    import.meta.env.VITE_API_URL ||
-    (import.meta.env.PROD ? '/api' : 'http://localhost:5000/api'),
-  timeout: 15000,
+  baseURL: resolveApiBaseUrl(),
+  timeout: 60000,
   headers: {
     'Content-Type': 'application/json',
   },
