@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Activity,
   ArrowRight,
@@ -11,8 +11,10 @@ import {
 } from 'lucide-react';
 import api from '../api/axios';
 import Navbar from '../components/Navbar';
+import LoginModal from '../components/LoginModal';
 import { useAuth } from '../context/AuthContext';
 import SparkleCursor from '../components/SparkleCursor';
+import RenewableShowcase from '../components/RenewableShowcase';
 
 // lazy-loaded so three.js doesn't block first paint
 const Background3D = lazy(() => import('../components/Background3D'));
@@ -40,7 +42,17 @@ const HIGHLIGHTS = [
 
 export default function Landing() {
   const { isAuthenticated } = useAuth();
+  const navigate = useNavigate();
+  const [loginOpen, setLoginOpen] = useState(false);
   const [health, setHealth] = useState(null);
+
+  const openLogin = () => {
+    if (isAuthenticated) {
+      navigate('/dashboard');
+      return;
+    }
+    setLoginOpen(true);
+  };
 
   useEffect(() => {
     let active = true;
@@ -75,7 +87,7 @@ export default function Landing() {
         <Background3D />
       </Suspense>
       <SparkleCursor />
-      <Navbar />
+      <Navbar onSignInClick={openLogin} />
 
       <main className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
         <div className="mx-auto max-w-3xl text-center">
@@ -114,14 +126,15 @@ export default function Landing() {
           </p>
 
           <div className="mt-9 flex flex-wrap items-center justify-center gap-4">
-            <Link
-              to={isAuthenticated ? '/dashboard' : '/login'}
+            <button
+              type="button"
+              onClick={openLogin}
               className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-emerald-600/25 transition hover:bg-emerald-500"
             >
               <Activity className="h-4 w-4" />
               <span>{isAuthenticated ? 'Open Control Room' : 'Enter Control Room'}</span>
               <ArrowRight className="h-4 w-4" />
-            </Link>
+            </button>
             <Link
               to="/register"
               className="inline-flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900 px-6 py-3 text-sm font-semibold text-slate-200 transition hover:border-slate-700 hover:bg-slate-800"
@@ -149,6 +162,8 @@ export default function Landing() {
           ))}
         </section>
 
+        <RenewableShowcase />
+
         <footer className="mt-20 flex flex-col items-center justify-between gap-4 border-t border-slate-800/80 pt-8 text-xs text-slate-500 sm:flex-row">
           <div className="flex items-center gap-2">
             <Cpu className="h-4 w-4 text-emerald-400" />
@@ -157,6 +172,7 @@ export default function Landing() {
           <span>Open-Meteo Weather • MongoDB Atlas • @google/genai</span>
         </footer>
       </main>
+      <LoginModal open={loginOpen} onClose={() => setLoginOpen(false)} />
     </div>
   );
 }
