@@ -8,6 +8,7 @@
 </p>
 
 <p>
+  <a href="https://urjasetu.techforce4u.xyz/"><img src="https://img.shields.io/badge/Live_App-urjasetu.techforce4u.xyz-10B981?style=flat-square" alt="Live App" /></a>
   <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React 19" />
   <img src="https://img.shields.io/badge/Node.js-24_ESM-339933?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js 24" />
   <img src="https://img.shields.io/badge/MongoDB-Atlas-47A248?style=flat-square&logo=mongodb&logoColor=white" alt="MongoDB Atlas" />
@@ -17,6 +18,7 @@
 </p>
 
 <p>
+  <a href="https://urjasetu.techforce4u.xyz/"><strong>Live Platform</strong></a> &nbsp;·&nbsp;
   <a href="#where-to-start">Where to Start</a> &nbsp;·&nbsp;
   <a href="#features">Features</a> &nbsp;·&nbsp;
   <a href="#quick-start">Quick Start</a> &nbsp;·&nbsp;
@@ -30,19 +32,19 @@
 <table>
   <tr>
     <td width="25%" align="center">
-      <img src="client/public/images/solar.jpg" alt="Solar Generation" width="100%" /><br/>
+      <img src="client/public/images/solar.jpeg" alt="Solar Generation" width="100%" /><br/>
       <sub><strong>☀️ Solar Arrays</strong></sub>
     </td>
     <td width="25%" align="center">
-      <img src="client/public/images/wind.jpg" alt="Wind Farms" width="100%" /><br/>
+      <img src="client/public/images/wind.jpeg" alt="Wind Farms" width="100%" /><br/>
       <sub><strong>💨 Wind Corridors</strong></sub>
     </td>
     <td width="25%" align="center">
-      <img src="client/public/images/hydro.jpg" alt="Hydro Units" width="100%" /><br/>
+      <img src="client/public/images/hydro.jpeg" alt="Hydro Units" width="100%" /><br/>
       <sub><strong>💧 Hydro Baseload</strong></sub>
     </td>
     <td width="25%" align="center">
-      <img src="client/public/images/biomass.jpg" alt="Biomass Plants" width="100%" /><br/>
+      <img src="client/public/images/biomass.jpeg" alt="Biomass Plants" width="100%" /><br/>
       <sub><strong>🌿 Biomass &amp; Geo</strong></sub>
     </td>
   </tr>
@@ -164,7 +166,7 @@ Set in `server/.env`:
 PORT=5000
 MONGO_URI=mongodb+srv://<username>:<password>@<cluster-host>/UrjaSetu?retryWrites=true&w=majority
 JWT_SECRET=<random-32-plus-char-secret>
-CLIENT_URL=http://localhost:5173
+CLIENT_URL=https://urjasetu.techforce4u.xyz,http://localhost:5173
 GEMINI_API_KEY=<your-google-ai-studio-key>
 GEMINI_MODEL=gemini-4-hydrogen
 GEMINI_FALLBACK_MODEL=gemini-3.5-flash
@@ -227,8 +229,8 @@ _Deploy frontend and backend separately, or run the full stack from a single Nod
 </tr>
 <tr>
 <td valign="top" align="left">
-  Host <code>client/</code> on Vercel (with SPA rewrites in <code>client/vercel.json</code>) and <code>server/</code> on Render.<br/><br/>
-  Set <code>VITE_API_URL=https://&lt;your-render-service&gt;.onrender.com/api</code> in Vercel.
+  Live at <a href="https://urjasetu.techforce4u.xyz/"><strong>urjasetu.techforce4u.xyz</strong></a> — frontend hosted on Vercel (with SPA rewrites in <code>client/vercel.json</code>) and backend API on Render.<br/><br/>
+  Set <code>VITE_API_URL=https://&lt;your-render-service&gt;.onrender.com/api</code> in Vercel and include <code>https://urjasetu.techforce4u.xyz</code> in Render <code>CLIENT_URL</code>.
 </td>
 <td valign="top" align="left">
   Build and serve the React SPA directly from Express using the root monorepo scripts:<br/><br/>
