@@ -1,18 +1,55 @@
-import { Edit3, MapPin, Sun, Thermometer, Wind } from 'lucide-react';
+import {
+  Edit3,
+  MapPin,
+  RefreshCw,
+  SlidersHorizontal,
+  Sun,
+  Thermometer,
+  Wind,
+} from 'lucide-react';
 import { SOURCE_META, STATUS_META } from '../utils/energyTheme';
 
-export default function PlantCard({ plant, canEdit = false, onEdit }) {
+const ORIGIN_BADGES = {
+  weather_api: {
+    label: 'Weather API',
+    className: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300',
+  },
+  diurnal_fallback: {
+    label: 'Weather API (Model)',
+    className: 'border-cyan-500/30 bg-cyan-500/10 text-cyan-300',
+  },
+  manual_entry: {
+    label: 'Manual Override',
+    className: 'border-amber-500/40 bg-amber-500/15 text-amber-300',
+  },
+  simulated: {
+    label: 'Simulated',
+    className: 'border-violet-500/35 bg-violet-500/15 text-violet-300',
+  },
+};
+
+export default function PlantCard({
+  plant,
+  canEdit = false,
+  onEdit,
+  onManualLog,
+  onResumeSync,
+}) {
   const sourceMeta = SOURCE_META[plant.type] || SOURCE_META.solar;
   const statusMeta = STATUS_META[plant.status] || STATUS_META.optimal;
+  const originMeta =
+    ORIGIN_BADGES[plant.lastReadingSource] || ORIGIN_BADGES.weather_api;
   const Icon = sourceMeta.icon;
 
-  const capacityPct =
+  const utilizationPct =
     plant.ratedCapacityMW > 0
       ? Math.min(
           100,
-          Math.round(((plant.currentOutputMW || 0) / plant.ratedCapacityMW) * 100)
+          Number(((plant.currentOutputMW || 0) / plant.ratedCapacityMW) * 100).toFixed(1)
         )
       : 0;
+
+  const isManualOverride = plant.lastReadingSource === 'manual_entry';
 
   return (
     <div className="flex flex-col justify-between rounded-2xl border border-slate-800/80 bg-slate-900/70 p-5 transition hover:border-slate-700">
@@ -35,25 +72,32 @@ export default function PlantCard({ plant, canEdit = false, onEdit }) {
             </div>
           </div>
 
-          <span
-            className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${statusMeta.className}`}
-          >
-            {statusMeta.label}
-          </span>
+          <div className="flex flex-col items-end gap-1.5">
+            <span
+              className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${statusMeta.className}`}
+            >
+              {statusMeta.label}
+            </span>
+            <span
+              className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium ${originMeta.className}`}
+            >
+              {originMeta.label}
+            </span>
+          </div>
         </div>
 
-        <div className="mt-5">
+        <div className="mt-4">
           <div className="flex items-baseline justify-between">
             <div>
               <span className="text-2xl font-bold text-white">
                 {plant.currentOutputMW}
               </span>
               <span className="ml-1 text-xs font-medium text-slate-400">
-                / {plant.ratedCapacityMW} MW
+                / {plant.ratedCapacityMW} MW rated
               </span>
             </div>
             <span className="font-mono text-xs text-slate-300">
-              {capacityPct}% cap
+              {utilizationPct}% util
             </span>
           </div>
 
@@ -66,13 +110,28 @@ export default function PlantCard({ plant, canEdit = false, onEdit }) {
                   ? 'bg-amber-500'
                   : sourceMeta.barClass
               }`}
-              style={{ width: `${capacityPct}%` }}
+              style={{ width: `${utilizationPct}%` }}
             />
+          </div>
+
+          <div className="mt-2 flex items-center justify-between text-[11px] text-slate-400">
+            <span>
+              Expected:{' '}
+              <strong className="font-mono text-slate-300">
+                {plant.expectedOutputMW ?? plant.currentOutputMW} MW
+              </strong>
+            </span>
+            <span>
+              Rated:{' '}
+              <strong className="font-mono text-slate-300">
+                {plant.ratedCapacityMW} MW
+              </strong>
+            </span>
           </div>
         </div>
       </div>
 
-      <div className="mt-4 flex items-center justify-between border-t border-slate-800/80 pt-3 text-xs text-slate-400">
+      <div className="mt-4 space-y-2.5 border-t border-slate-800/80 pt-3 text-xs text-slate-400">
         <div className="flex flex-wrap items-center gap-3">
           <span className="inline-flex items-center gap-1" title="Irradiance">
             <Sun className="h-3.5 w-3.5 text-amber-400" />
@@ -89,14 +148,36 @@ export default function PlantCard({ plant, canEdit = false, onEdit }) {
         </div>
 
         {canEdit && (
-          <button
-            type="button"
-            onClick={() => onEdit?.(plant)}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-950 px-2 py-1 text-[11px] font-medium text-slate-300 transition hover:border-indigo-500/40 hover:text-indigo-300"
-          >
-            <Edit3 className="h-3 w-3" />
-            <span>Edit</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => onManualLog?.(plant)}
+              className="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[11px] font-medium text-amber-200 transition hover:bg-amber-500/20"
+            >
+              <SlidersHorizontal className="h-3 w-3" />
+              <span>Manual Log</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onEdit?.(plant)}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1 text-[11px] font-medium text-slate-300 transition hover:border-indigo-500/40 hover:text-indigo-300"
+            >
+              <Edit3 className="h-3 w-3" />
+              <span>Edit</span>
+            </button>
+
+            {isManualOverride && (
+              <button
+                type="button"
+                onClick={() => onResumeSync?.(plant)}
+                className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-1 text-[11px] font-medium text-cyan-200 transition hover:bg-cyan-500/20"
+              >
+                <RefreshCw className="h-3 w-3" />
+                <span>Resume Auto-Sync</span>
+              </button>
+            )}
+          </div>
         )}
       </div>
     </div>

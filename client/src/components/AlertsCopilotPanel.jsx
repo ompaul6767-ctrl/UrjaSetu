@@ -280,9 +280,16 @@ export default function AlertsCopilotPanel({
           {gridAnalysis ? (
             <div className="mt-4 space-y-3 rounded-xl border border-slate-800 bg-slate-950/80 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
-                <span className="text-xs font-semibold uppercase tracking-wider text-indigo-300">
-                  Structured Dispatch Report
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-indigo-300">
+                    Structured Dispatch Report
+                  </span>
+                  {gridAnalysis.factCheck?.verified && (
+                    <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
+                      Totals Verified
+                    </span>
+                  )}
+                </div>
                 <div className="flex items-center gap-3 text-xs">
                   <span className="rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-emerald-300">
                     Score: {gridAnalysis.optimizationScore}/100

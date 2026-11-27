@@ -5,11 +5,14 @@ import {
   Gauge,
   Loader2,
   Plus,
+  RefreshCw,
   Scale,
+  SlidersHorizontal,
   Trash2,
 } from 'lucide-react';
 import api from '../api/axios';
 import AlertsCopilotPanel from '../components/AlertsCopilotPanel';
+import ManualReadingModal from '../components/ManualReadingModal';
 import PlantModal from '../components/PlantModal';
 import StatCard from '../components/StatCard';
 import { useToast } from '../components/Toast';
@@ -26,6 +29,7 @@ export default function Workspace() {
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingPlant, setEditingPlant] = useState(null);
+  const [manualPlant, setManualPlant] = useState(null);
 
   const loadWorkspaceData = useCallback(async () => {
     setLoading(true);
@@ -124,6 +128,39 @@ export default function Workspace() {
         variant: 'error',
         title: 'Delete failed',
         message: err.response?.data?.message || 'Permission denied.',
+      });
+    }
+  };
+
+  const handleManualSubmit = async (payload) => {
+    const { data } = await api.post('/telemetry/manual', payload);
+    setOverview(data);
+    const alertsRes = await api.get('/alerts');
+    setAlerts(alertsRes.data.alerts || []);
+    showToast({
+      variant: 'success',
+      title: 'Manual Override Active',
+      message: data.message || 'Auto-sync paused for 10 minutes.',
+    });
+  };
+
+  const handleResumeSync = async (plant) => {
+    try {
+      const { data } = await api.post('/telemetry/refresh', {
+        forceSync: true,
+        sourceId: plant.id,
+      });
+      setOverview(data);
+      showToast({
+        variant: 'info',
+        title: 'Auto-Sync Resumed',
+        message: `${plant.name} synced with live weather feed.`,
+      });
+    } catch (err) {
+      showToast({
+        variant: 'error',
+        title: 'Sync failed',
+        message: err.response?.data?.message || 'Could not resume auto-sync.',
       });
     }
   };
@@ -273,7 +310,8 @@ export default function Workspace() {
                   <th className="px-4 py-3">Source</th>
                   <th className="px-4 py-3">Location</th>
                   <th className="px-4 py-3">Output / Rated</th>
-                  <th className="px-4 py-3">Efficiency</th>
+                  <th className="px-4 py-3">Utilization</th>
+                  <th className="px-4 py-3">Origin</th>
                   <th className="px-4 py-3">Status</th>
                   {canManagePlants && (
                     <th className="px-5 py-3 text-right">Actions</th>
@@ -284,6 +322,13 @@ export default function Workspace() {
                 {plants.map((plant) => {
                   const sMeta = SOURCE_META[plant.type] || SOURCE_META.solar;
                   const stMeta = STATUS_META[plant.status] || STATUS_META.optimal;
+                  const isManual = plant.lastReadingSource === 'manual_entry';
+                  const originLabel =
+                    plant.lastReadingSource === 'manual_entry'
+                      ? 'Manual Override'
+                      : plant.lastReadingSource === 'simulated'
+                      ? 'Simulated'
+                      : 'Weather API';
                   return (
                     <tr key={plant.id} className="hover:bg-slate-900/80">
                       <td className="px-5 py-3.5 font-medium text-white">
@@ -305,6 +350,9 @@ export default function Workspace() {
                       <td className="px-4 py-3.5 font-mono text-xs text-slate-300">
                         {plant.efficiencyPercent}%
                       </td>
+                      <td className="px-4 py-3.5 text-xs text-slate-300">
+                        {originLabel}
+                      </td>
                       <td className="px-4 py-3.5">
                         <span
                           className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${stMeta.className}`}
@@ -315,6 +363,24 @@ export default function Workspace() {
                       {canManagePlants && (
                         <td className="px-5 py-3.5 text-right">
                           <div className="inline-flex gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setManualPlant(plant)}
+                              className="rounded-lg border border-amber-500/30 p-1.5 text-amber-300 hover:bg-amber-500/15"
+                              title="Log manual reading"
+                            >
+                              <SlidersHorizontal className="h-3.5 w-3.5" />
+                            </button>
+                            {isManual && (
+                              <button
+                                type="button"
+                                onClick={() => handleResumeSync(plant)}
+                                className="rounded-lg border border-cyan-500/30 p-1.5 text-cyan-300 hover:bg-cyan-500/15"
+                                title="Resume Auto-Sync"
+                              >
+                                <RefreshCw className="h-3.5 w-3.5" />
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() => {
@@ -357,6 +423,13 @@ export default function Workspace() {
         plant={editingPlant}
         onClose={() => setModalOpen(false)}
         onSave={handleSavePlant}
+      />
+
+      <ManualReadingModal
+        isOpen={Boolean(manualPlant)}
+        plant={manualPlant}
+        onClose={() => setManualPlant(null)}
+        onSubmit={handleManualSubmit}
       />
     </div>
   );

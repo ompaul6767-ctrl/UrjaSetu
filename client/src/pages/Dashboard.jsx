@@ -19,6 +19,7 @@ import Alert from '../components/Alert';
 import AlertsCopilotPanel from '../components/AlertsCopilotPanel';
 import EnergyMixPanel from '../components/EnergyMixPanel';
 import GenerationChart from '../components/GenerationChart';
+import ManualReadingModal from '../components/ManualReadingModal';
 import PlantCard from '../components/PlantCard';
 import PlantModal from '../components/PlantModal';
 import StatCard from '../components/StatCard';
@@ -38,6 +39,7 @@ export default function Dashboard() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingPlant, setEditingPlant] = useState(null);
+  const [manualPlant, setManualPlant] = useState(null);
 
   const canManagePlants = user?.role === 'manager' || user?.role === 'admin';
 
@@ -153,6 +155,41 @@ export default function Dashboard() {
     await fetchDashboardData({ silent: true });
   };
 
+  const handleManualSubmit = async (payload) => {
+    const { data } = await api.post('/telemetry/manual', payload);
+    setOverview(data);
+    const alertsRes = await api.get('/alerts');
+    setAlerts(alertsRes.data.alerts || []);
+    showToast({
+      variant: 'success',
+      title: 'Manual Override Active',
+      message: data.message || 'Auto-sync paused for 10 minutes.',
+    });
+  };
+
+  const handleResumeSync = async (plant) => {
+    try {
+      const { data } = await api.post('/telemetry/refresh', {
+        forceSync: true,
+        sourceId: plant.id,
+      });
+      setOverview(data);
+      const alertsRes = await api.get('/alerts');
+      setAlerts(alertsRes.data.alerts || []);
+      showToast({
+        variant: 'info',
+        title: 'Auto-Sync Resumed',
+        message: `${plant.name} synced with live weather feed.`,
+      });
+    } catch (err) {
+      showToast({
+        variant: 'error',
+        title: 'Sync failed',
+        message: err.response?.data?.message || 'Could not resume auto-sync.',
+      });
+    }
+  };
+
   const kpis = overview?.kpis || {
     totalOutputMW: 0,
     totalCapacityMW: 0,
@@ -184,7 +221,7 @@ export default function Dashboard() {
             </span>
           </div>
           <p className="mt-1 text-sm text-slate-400">
-            Consolidated multi-source visibility across Solar, Wind, Hydro & Biomass assets
+            Consolidated multi-source visibility across Solar, Wind, Hydro, Biomass & Geothermal assets
           </p>
         </div>
 
@@ -403,6 +440,8 @@ export default function Dashboard() {
                     setEditingPlant(target);
                     setModalOpen(true);
                   }}
+                  onManualLog={(target) => setManualPlant(target)}
+                  onResumeSync={handleResumeSync}
                 />
               ))}
             </div>
@@ -421,6 +460,13 @@ export default function Dashboard() {
         plant={editingPlant}
         onClose={() => setModalOpen(false)}
         onSave={handleSavePlant}
+      />
+
+      <ManualReadingModal
+        isOpen={Boolean(manualPlant)}
+        plant={manualPlant}
+        onClose={() => setManualPlant(null)}
+        onSubmit={handleManualSubmit}
       />
     </div>
   );
