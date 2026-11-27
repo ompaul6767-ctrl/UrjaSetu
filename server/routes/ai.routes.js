@@ -8,7 +8,11 @@ import {
   getDefaultModel,
   isGeminiConfigured,
 } from '../services/gemini.service.js';
-import { getGridOverview } from '../services/telemetry.service.js';
+import {
+  calcDailyCO2Tons,
+  calcUtilizationPct,
+  getGridOverview,
+} from '../services/telemetry.service.js';
 
 const router = Router();
 router.use(protect);
@@ -23,7 +27,27 @@ async function buildLiveGridContext() {
       .lean(),
   ]);
 
+  const totalRatedMW = Number(
+    overview.plants
+      .reduce((sum, p) => sum + (p.ratedCapacityMW || 0), 0)
+      .toFixed(2)
+  );
+  const totalOutputMW = Number(
+    overview.plants
+      .reduce((sum, p) => sum + (p.currentOutputMW || 0), 0)
+      .toFixed(2)
+  );
+  const overallUtilizationPct = calcUtilizationPct(totalOutputMW, totalRatedMW);
+  const verifiedCO2SavedTonsDay = calcDailyCO2Tons(totalOutputMW);
+
   return {
+    verifiedTotals: {
+      totalRatedMW,
+      totalOutputMW,
+      overallUtilizationPct,
+      verifiedCO2SavedTonsDay,
+      emissionFactorTonsPerMWh: 0.82,
+    },
     kpis: overview.kpis,
     energyMix: overview.energyMix,
     plants: overview.plants.map((p) => ({
@@ -34,7 +58,9 @@ async function buildLiveGridContext() {
       status: p.status,
       ratedCapacityMW: p.ratedCapacityMW,
       currentOutputMW: p.currentOutputMW,
-      efficiencyPercent: p.efficiencyPercent,
+      expectedOutputMW: p.expectedOutputMW,
+      utilizationPct: calcUtilizationPct(p.currentOutputMW, p.ratedCapacityMW),
+      lastReadingSource: p.lastReadingSource,
       weatherContext: p.weatherContext,
     })),
     activeAlerts: activeAlerts.map((a) => ({
