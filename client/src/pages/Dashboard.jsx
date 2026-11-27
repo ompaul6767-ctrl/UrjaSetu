@@ -9,6 +9,7 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
+  Scale,
   Server,
   Wind,
   ZapOff,
@@ -156,11 +157,16 @@ export default function Dashboard() {
     totalOutputMW: 0,
     totalCapacityMW: 0,
     capacityUtilizationPercent: 0,
+    fleetEfficiencyPercent: 0,
     activeSourcesOnline: 0,
     totalSources: 0,
     activeAlertsCount: 0,
     estimatedCO2SavedTonsDay: 0,
     gridFrequencyHz: 50.0,
+    demandMW: 0,
+    netBalanceMW: 0,
+    balanceStatus: 'Balanced',
+    reserveMarginPercent: 0,
   };
 
   return (
@@ -288,26 +294,36 @@ export default function Dashboard() {
       ) : (
         <>
           {/* Top KPI Bar */}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             <StatCard
-              title="Total Live Generation"
+              title="Total Live Output"
               value={`${kpis.totalOutputMW} MW`}
               subtitle={`of ${kpis.totalCapacityMW} MW rated`}
               icon={Activity}
-              badge="Live"
+              badge={`${kpis.capacityUtilizationPercent}% cap`}
               badgeTone="success"
             />
             <StatCard
-              title="Capacity Utilization"
-              value={`${kpis.capacityUtilizationPercent}%`}
-              subtitle="Fleet load factor"
-              icon={Gauge}
-              badge={
-                kpis.capacityUtilizationPercent >= 50 ? 'Nominal' : 'Low Output'
-              }
+              title="Grid Balance"
+              value={`${kpis.netBalanceMW >= 0 ? '+' : ''}${kpis.netBalanceMW} MW`}
+              subtitle={`Demand: ${kpis.demandMW} MW`}
+              icon={Scale}
+              badge={kpis.balanceStatus}
               badgeTone={
-                kpis.capacityUtilizationPercent >= 50 ? 'info' : 'warning'
+                kpis.balanceStatus === 'Deficit'
+                  ? 'danger'
+                  : kpis.balanceStatus === 'Surplus'
+                  ? 'info'
+                  : 'success'
               }
+            />
+            <StatCard
+              title="Fleet Efficiency"
+              value={`${kpis.fleetEfficiencyPercent}%`}
+              subtitle="Avg active conversion"
+              icon={Gauge}
+              badge={kpis.fleetEfficiencyPercent >= 75 ? 'Nominal' : 'Degraded'}
+              badgeTone={kpis.fleetEfficiencyPercent >= 75 ? 'info' : 'warning'}
             />
             <StatCard
               title="Sources Online"
@@ -317,7 +333,7 @@ export default function Dashboard() {
               badge={
                 kpis.activeSourcesOnline === kpis.totalSources
                   ? 'All Healthy'
-                  : 'Degraded'
+                  : 'Attention'
               }
               badgeTone={
                 kpis.activeSourcesOnline === kpis.totalSources
@@ -346,7 +362,10 @@ export default function Dashboard() {
           {/* Unified Generation Chart + Energy Mix Donut */}
           <div className="grid gap-6 lg:grid-cols-12">
             <div className="lg:col-span-8">
-              <GenerationChart timeSeries={overview?.timeSeries || []} />
+              <GenerationChart
+                timeSeries={overview?.timeSeries || []}
+                energyMix={overview?.energyMix || []}
+              />
             </div>
             <div className="lg:col-span-4">
               <EnergyMixPanel
