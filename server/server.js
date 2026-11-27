@@ -64,6 +64,7 @@ app.use(express.urlencoded({ extended: true }));
 app.use('/api/health', healthRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/plants', plantsRoutes);
+app.use('/api/sources', plantsRoutes);
 app.use('/api/telemetry', telemetryRoutes);
 app.use('/api/alerts', alertsRoutes);
 app.use('/api/ai', aiRoutes);

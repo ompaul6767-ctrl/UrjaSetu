@@ -8,6 +8,8 @@ import {
   computeGeneration,
   fetchPlantWeather,
   getLatestPlantsWithTelemetry,
+  recordManualReading,
+  refreshAllTelemetry,
 } from '../services/telemetry.service.js';
 
 const router = Router();
@@ -71,9 +73,12 @@ router.post(
     });
 
     const weather = await fetchPlantWeather(plant.location);
+    const readingSource =
+      weather.source === 'open-meteo' ? 'weather_api' : 'diurnal_fallback';
     const generated = computeGeneration(plant, weather);
 
     plant.efficiencyPercent = generated.efficiencyPercent;
+    plant.lastReadingSource = readingSource;
     plant.lastUpdated = new Date();
     await plant.save();
 
@@ -81,7 +86,9 @@ router.post(
       sourceId: plant._id,
       sourceType: plant.type,
       outputMW: generated.outputMW,
+      expectedOutputMW: generated.expectedOutputMW,
       efficiencyPercent: generated.efficiencyPercent,
+      readingSource,
       gridFrequencyHz: generated.gridFrequencyHz,
       weatherContext: {
         irradianceWm2: weather.irradianceWm2,
@@ -97,6 +104,7 @@ router.post(
       plant: {
         ...plant.toJSON(),
         currentOutputMW: generated.outputMW,
+        expectedOutputMW: generated.expectedOutputMW,
         gridFrequencyHz: generated.gridFrequencyHz,
         weatherContext: weather,
       },
@@ -112,7 +120,15 @@ router.patch(
   '/:id',
   authorize('manager', 'admin'),
   asyncHandler(async (req, res) => {
-    const { name, type, location, ratedCapacityMW, status } = req.body;
+    const {
+      name,
+      type,
+      location,
+      ratedCapacityMW,
+      status,
+      currentOutputMW,
+      forceSync = false,
+    } = req.body;
     const plant = await EnergySource.findById(req.params.id);
 
     if (!plant) {
@@ -128,7 +144,6 @@ router.patch(
       }
       plant.ratedCapacityMW = cap;
     }
-    if (status !== undefined) plant.status = status;
     if (location !== undefined) {
       plant.location = {
         city: location.city ?? plant.location.city,
@@ -138,9 +153,43 @@ router.patch(
       };
     }
 
+    if (forceSync) {
+      if (status !== undefined) plant.status = status;
+      plant.manualOverrideUntil = null;
+      await plant.save();
+      await refreshAllTelemetry({ forceSync: true, sourceId: plant._id });
+      const refreshed = await EnergySource.findById(plant._id);
+      return res.status(200).json({
+        success: true,
+        message: `${plant.name} resumed live auto-sync.`,
+        plant: refreshed.toJSON(),
+      });
+    }
+
+    if (currentOutputMW !== undefined) {
+      await plant.save();
+      const manual = await recordManualReading({
+        sourceId: plant._id,
+        outputMW: currentOutputMW,
+        status: status ?? plant.status,
+      });
+      const updated = await EnergySource.findById(plant._id);
+      return res.status(200).json({
+        success: true,
+        message: `${plant.name} manual override saved.`,
+        plant: updated.toJSON(),
+        manual,
+      });
+    }
+
+    if (status !== undefined) plant.status = status;
+
     const weather = await fetchPlantWeather(plant.location);
+    const readingSource =
+      weather.source === 'open-meteo' ? 'weather_api' : 'diurnal_fallback';
     const generated = computeGeneration(plant, weather);
     plant.efficiencyPercent = generated.efficiencyPercent;
+    plant.lastReadingSource = readingSource;
     plant.lastUpdated = new Date();
     await plant.save();
 
@@ -148,7 +197,9 @@ router.patch(
       sourceId: plant._id,
       sourceType: plant.type,
       outputMW: generated.outputMW,
+      expectedOutputMW: generated.expectedOutputMW,
       efficiencyPercent: generated.efficiencyPercent,
+      readingSource,
       gridFrequencyHz: generated.gridFrequencyHz,
       weatherContext: {
         irradianceWm2: weather.irradianceWm2,
@@ -158,7 +209,7 @@ router.patch(
       timestamp: plant.lastUpdated,
     });
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       message: `${plant.name} updated.`,
       plant: plant.toJSON(),

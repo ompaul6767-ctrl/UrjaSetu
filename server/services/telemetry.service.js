@@ -79,8 +79,9 @@ export const DEFAULT_PLANTS = [
   },
 ];
 
-// CO2 offset factor: ~0.72 metric tons CO2 saved per MWh of clean generation vs coal baseline
-const CO2_TONS_PER_MWH = 0.72;
+// India CEA grid emission factor: 0.82 tCO2 / MWh
+export const CO2_TONS_PER_MWH = 0.82;
+const MANUAL_OVERRIDE_TTL_MS = 10 * 60 * 1000;
 
 function round2(value) {
   return Math.round(value * 100) / 100;
@@ -88,6 +89,16 @@ function round2(value) {
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
+}
+
+export function calcUtilizationPct(outputMW, ratedCapacityMW) {
+  if (!ratedCapacityMW || ratedCapacityMW <= 0) return 0;
+  const pct = Number(((outputMW / ratedCapacityMW) * 100).toFixed(1));
+  return clamp(pct, 0, 100);
+}
+
+export function calcDailyCO2Tons(totalOutputMW) {
+  return Number((Math.max(0, totalOutputMW || 0) * 24 * CO2_TONS_PER_MWH).toFixed(1));
 }
 
 function getIstHour(date = new Date()) {
@@ -167,7 +178,7 @@ export async function fetchPlantWeather(location) {
 }
 
 /**
- * Convert weather + plant characteristics into realistic MW output and efficiency.
+ * Compute theoretical optimal outputMW under current weather, plus actual output & utilization.
  */
 export function computeGeneration(plant, weather, options = {}) {
   const {
@@ -176,27 +187,13 @@ export function computeGeneration(plant, weather, options = {}) {
     gridFrequencyHz = null,
   } = options;
 
-  if (plant.status === 'fault' || plant.status === 'offline') {
-    return {
-      outputMW: 0,
-      efficiencyPercent: 0,
-      gridFrequencyHz: gridFrequencyHz ?? 49.84,
-    };
-  }
-
-  const statusFactor = plant.status === 'degraded' ? 0.4 : 1.0;
-  let rawOutputMW = 0;
-  let efficiencyPercent = 88;
+  let rawExpectedMW = 0;
 
   if (plant.type === 'solar') {
     const irradiance = Math.max(0, weather.irradianceWm2 || 0);
     const thermalDerating = 1 - Math.max(0, (weather.temperatureC || 25) - 25) * 0.004;
     const capacityFactor = clamp((irradiance / 920) * thermalDerating, 0, 1);
-    rawOutputMW = plant.ratedCapacityMW * capacityFactor;
-    efficiencyPercent =
-      irradiance > 30
-        ? clamp(84 + capacityFactor * 10 - (weather.temperatureC > 36 ? 4 : 0), 50, 96)
-        : 0;
+    rawExpectedMW = plant.ratedCapacityMW * capacityFactor;
   } else if (plant.type === 'wind') {
     const v = Math.max(0, weather.windSpeedMs || 0);
     const cutIn = 3.0;
@@ -208,38 +205,46 @@ export function computeGeneration(plant, weather, options = {}) {
       capacityFactor = v >= rated ? 0.96 : Math.pow((v - cutIn) / (rated - cutIn), 2.1);
     }
 
-    rawOutputMW = plant.ratedCapacityMW * clamp(capacityFactor, 0, 0.98);
-    efficiencyPercent = v >= cutIn ? clamp(78 + capacityFactor * 16, 62, 95) : 0;
+    rawExpectedMW = plant.ratedCapacityMW * clamp(capacityFactor, 0, 0.98);
   } else if (plant.type === 'hydro') {
     const jitter = 0.8 + ((Math.sin(Date.now() / 120000) + 1) * 0.05);
     const factor = forceOutputFactor ?? jitter;
-    rawOutputMW = plant.ratedCapacityMW * clamp(factor, 0.55, 0.96);
-    efficiencyPercent = clamp(90 + factor * 5, 80, 97);
+    rawExpectedMW = plant.ratedCapacityMW * clamp(factor, 0.55, 0.96);
   } else if (plant.type === 'biomass') {
     const jitter = 0.83 + ((Math.cos(Date.now() / 140000) + 1) * 0.04);
     const factor = forceOutputFactor ?? jitter;
-    rawOutputMW = plant.ratedCapacityMW * clamp(factor, 0.6, 0.94);
-    efficiencyPercent = clamp(85 + factor * 5, 76, 93);
+    rawExpectedMW = plant.ratedCapacityMW * clamp(factor, 0.6, 0.94);
   } else if (plant.type === 'geothermal' || plant.type === 'other') {
     const jitter = 0.88 + ((Math.sin(Date.now() / 180000) + 1) * 0.03);
     const factor = forceOutputFactor ?? jitter;
-    rawOutputMW = plant.ratedCapacityMW * clamp(factor, 0.7, 0.96);
-    efficiencyPercent = clamp(88 + factor * 5, 82, 95);
+    rawExpectedMW = plant.ratedCapacityMW * clamp(factor, 0.7, 0.96);
   }
 
-  const adjustedOutput = clamp(
-    rawOutputMW * statusFactor * outputMultiplier,
-    0,
-    plant.ratedCapacityMW
+  const expectedOutputMW = round2(clamp(rawExpectedMW, 0, plant.ratedCapacityMW));
+
+  if (plant.status === 'fault' || plant.status === 'offline') {
+    return {
+      outputMW: 0,
+      expectedOutputMW,
+      efficiencyPercent: 0,
+      gridFrequencyHz: gridFrequencyHz ?? 49.84,
+    };
+  }
+
+  const statusFactor = plant.status === 'degraded' ? 0.4 : 1.0;
+  const outputMW = round2(
+    clamp(
+      expectedOutputMW * statusFactor * outputMultiplier,
+      0,
+      plant.ratedCapacityMW
+    )
   );
-
-  if (plant.status === 'degraded') {
-    efficiencyPercent = Math.min(efficiencyPercent || 54, 54);
-  }
+  const efficiencyPercent = calcUtilizationPct(outputMW, plant.ratedCapacityMW);
 
   return {
-    outputMW: round2(adjustedOutput),
-    efficiencyPercent: round2(efficiencyPercent),
+    outputMW,
+    expectedOutputMW,
+    efficiencyPercent,
     gridFrequencyHz:
       gridFrequencyHz ?? round2(49.97 + (Math.random() - 0.5) * 0.08),
   };
@@ -276,7 +281,9 @@ export async function generate24hHistory(sources) {
         sourceId: plant._id,
         sourceType: plant.type,
         outputMW: generated.outputMW,
+        expectedOutputMW: generated.expectedOutputMW,
         efficiencyPercent: generated.efficiencyPercent,
+        readingSource: 'diurnal_fallback',
         gridFrequencyHz: generated.gridFrequencyHz,
         weatherContext: {
           irradianceWm2: weather.irradianceWm2,
@@ -320,12 +327,19 @@ async function createAlertIfNew({ sourceId, severity, title, description }) {
 }
 
 /**
- * Pull fresh readings for all plants (Open-Meteo + physics + anomaly detection).
+ * Pull fresh readings for all plants (or a single plant when sourceId is provided),
+ * honoring active manualOverrideUntil locks unless forceSync=true.
  */
-export async function refreshAllTelemetry() {
-  const sources = await EnergySource.find().sort({ type: 1, name: 1 });
+export async function refreshAllTelemetry({ forceSync = false, sourceId = null } = {}) {
+  const query = sourceId ? { _id: sourceId } : {};
+  const sources = await EnergySource.find(query).sort({ type: 1, name: 1 });
   if (sources.length === 0) {
-    return { refreshedCount: 0, alertsCreated: 0, weatherProvider: 'none' };
+    return {
+      refreshedCount: 0,
+      skippedManualCount: 0,
+      alertsCreated: 0,
+      weatherProvider: 'none',
+    };
   }
 
   const latestReadings = await Telemetry.aggregate([
@@ -336,23 +350,48 @@ export async function refreshAllTelemetry() {
     latestReadings.map((item) => [item._id.toString(), item.doc])
   );
 
+  const now = new Date();
+  const plantsToSync = [];
+  let skippedManualCount = 0;
+
+  for (const plant of sources) {
+    const hasActiveOverride =
+      plant.manualOverrideUntil && new Date(plant.manualOverrideUntil) > now;
+    if (hasActiveOverride && !forceSync) {
+      skippedManualCount += 1;
+      continue;
+    }
+    plantsToSync.push(plant);
+  }
+
+  if (plantsToSync.length === 0) {
+    return {
+      refreshedCount: 0,
+      skippedManualCount,
+      alertsCreated: 0,
+      weatherProvider: 'manual-override-active',
+      timestamp: now,
+    };
+  }
+
   let weatherProvider = 'open-meteo';
   let alertsCreated = 0;
 
   const weatherResults = await Promise.all(
-    sources.map((plant) => fetchPlantWeather(plant.location))
+    plantsToSync.map((plant) => fetchPlantWeather(plant.location))
   );
 
   const telemetryDocs = [];
-  const now = new Date();
 
-  for (let i = 0; i < sources.length; i += 1) {
-    const plant = sources[i];
+  for (let i = 0; i < plantsToSync.length; i += 1) {
+    const plant = plantsToSync[i];
     const weather = weatherResults[i];
     if (weather.source !== 'open-meteo') {
       weatherProvider = 'mixed/fallback';
     }
 
+    const readingSource =
+      weather.source === 'open-meteo' ? 'weather_api' : 'diurnal_fallback';
     const generated = computeGeneration(plant, weather);
     const prev = prevBySourceId.get(plant._id.toString());
 
@@ -360,7 +399,9 @@ export async function refreshAllTelemetry() {
       sourceId: plant._id,
       sourceType: plant.type,
       outputMW: generated.outputMW,
+      expectedOutputMW: generated.expectedOutputMW,
       efficiencyPercent: generated.efficiencyPercent,
+      readingSource,
       gridFrequencyHz: generated.gridFrequencyHz,
       weatherContext: {
         irradianceWm2: weather.irradianceWm2,
@@ -371,27 +412,38 @@ export async function refreshAllTelemetry() {
     });
 
     plant.efficiencyPercent = generated.efficiencyPercent;
+    plant.lastReadingSource = readingSource;
+    if (forceSync) {
+      plant.manualOverrideUntil = null;
+    }
     plant.lastUpdated = now;
     await plant.save();
 
-    // Anomaly detection
+    // Anomaly detection (only flag unexpected drops vs weather expectation)
     if (plant.status !== 'offline' && plant.status !== 'fault') {
       const isNightSolar =
         plant.type === 'solar' && weather.irradianceWm2 < 25;
+      const isCalmWind = plant.type === 'wind' && weather.windSpeedMs < 3.0;
 
-      if (!isNightSolar && generated.efficiencyPercent < 60) {
+      if (
+        !isNightSolar &&
+        !isCalmWind &&
+        generated.expectedOutputMW > plant.ratedCapacityMW * 0.25 &&
+        generated.outputMW < generated.expectedOutputMW * 0.6
+      ) {
         const created = await createAlertIfNew({
           sourceId: plant._id,
           severity: 'warning',
-          title: 'Low Conversion Efficiency Detected',
-          description: `${plant.name} efficiency dropped to ${generated.efficiencyPercent}% (output ${generated.outputMW} MW).`,
+          title: 'Underperformance vs Weather Expectation',
+          description: `${plant.name} generated ${generated.outputMW} MW vs ${generated.expectedOutputMW} MW expected (${generated.efficiencyPercent}% capacity utilization).`,
         });
         if (created) alertsCreated += 1;
       } else if (
         prev &&
         prev.outputMW > 15 &&
         generated.outputMW < prev.outputMW * 0.65 &&
-        !isNightSolar
+        !isNightSolar &&
+        !isCalmWind
       ) {
         const dropPct = Math.round(
           ((prev.outputMW - generated.outputMW) / prev.outputMW) * 100
@@ -411,9 +463,114 @@ export async function refreshAllTelemetry() {
 
   return {
     refreshedCount: telemetryDocs.length,
+    skippedManualCount,
     alertsCreated,
     weatherProvider,
     timestamp: now,
+  };
+}
+
+/**
+ * Record a Plant Manager manual reading with strict bounds & 10-minute auto-sync lock.
+ */
+export async function recordManualReading({ sourceId, outputMW, status }) {
+  if (!sourceId) {
+    throw new AppError('sourceId is required for manual telemetry.', 400);
+  }
+
+  const plant = await EnergySource.findById(sourceId);
+  if (!plant) {
+    throw new AppError('Energy source unit not found.', 404);
+  }
+
+  const validStatuses = ['optimal', 'degraded', 'fault', 'offline'];
+  const nextStatus = status ?? plant.status;
+  if (!validStatuses.includes(nextStatus)) {
+    throw new AppError(
+      `Invalid status "${nextStatus}". Expected: ${validStatuses.join(', ')}`,
+      400
+    );
+  }
+
+  const numericOutput = Number(outputMW);
+  if (outputMW === undefined || outputMW === null || Number.isNaN(numericOutput)) {
+    throw new AppError('outputMW must be a valid number.', 400);
+  }
+  if (numericOutput < 0 || numericOutput > plant.ratedCapacityMW) {
+    throw new AppError(
+      `outputMW (${numericOutput} MW) must be between 0 and ratedCapacityMW (${plant.ratedCapacityMW} MW).`,
+      400
+    );
+  }
+
+  const isDown = nextStatus === 'fault' || nextStatus === 'offline';
+  if (isDown && numericOutput > 0) {
+    throw new AppError(
+      `Cannot record ${numericOutput} MW while unit status is "${nextStatus}". Fault/offline units must output 0 MW.`,
+      400
+    );
+  }
+
+  const finalOutputMW = isDown ? 0 : round2(numericOutput);
+  const efficiencyPercent = isDown
+    ? 0
+    : calcUtilizationPct(finalOutputMW, plant.ratedCapacityMW);
+
+  const weather = await fetchPlantWeather(plant.location);
+  const theoretical = computeGeneration(
+    { ...plant.toObject(), status: 'optimal' },
+    weather
+  );
+
+  const now = new Date();
+  const overrideUntil = new Date(now.getTime() + MANUAL_OVERRIDE_TTL_MS);
+
+  plant.status = nextStatus;
+  plant.efficiencyPercent = efficiencyPercent;
+  plant.lastReadingSource = 'manual_entry';
+  plant.manualOverrideUntil = overrideUntil;
+  plant.lastUpdated = now;
+  await plant.save();
+
+  await Telemetry.create({
+    sourceId: plant._id,
+    sourceType: plant.type,
+    outputMW: finalOutputMW,
+    expectedOutputMW: theoretical.expectedOutputMW,
+    efficiencyPercent,
+    readingSource: 'manual_entry',
+    gridFrequencyHz: isDown ? 49.85 : 50.0,
+    weatherContext: {
+      irradianceWm2: weather.irradianceWm2,
+      windSpeedMs: weather.windSpeedMs,
+      temperatureC: weather.temperatureC,
+    },
+    timestamp: now,
+  });
+
+  if (nextStatus === 'fault') {
+    await createAlertIfNew({
+      sourceId: plant._id,
+      severity: 'critical',
+      title: 'Manual Fault Declared — 0 MW',
+      description: `Plant Manager marked ${plant.name} as FAULT (0 MW output). Auto-sync paused for 10 minutes.`,
+    });
+  } else if (nextStatus === 'degraded' || (finalOutputMW > 0 && efficiencyPercent < 35)) {
+    await createAlertIfNew({
+      sourceId: plant._id,
+      severity: 'warning',
+      title: 'Manual Override — Reduced Output',
+      description: `Plant Manager logged ${finalOutputMW}/${plant.ratedCapacityMW} MW (${efficiencyPercent}% utilization) on ${plant.name}.`,
+    });
+  }
+
+  return {
+    plantId: plant._id.toString(),
+    outputMW: finalOutputMW,
+    expectedOutputMW: theoretical.expectedOutputMW,
+    efficiencyPercent,
+    lastReadingSource: 'manual_entry',
+    manualOverrideUntil: overrideUntil,
   };
 }
 
@@ -445,13 +602,13 @@ export async function simulateScenario(scenario) {
   if (scenario === 'restore_normal') {
     await EnergySource.updateMany(
       {},
-      { $set: { status: 'optimal', lastUpdated: now } }
+      { $set: { status: 'optimal', manualOverrideUntil: null, lastUpdated: now } }
     );
     await Alert.updateMany(
       { status: { $in: ['active', 'acknowledged'] } },
       { $set: { status: 'resolved' } }
     );
-    const refreshResult = await refreshAllTelemetry();
+    const refreshResult = await refreshAllTelemetry({ forceSync: true });
     return {
       scenario,
       message: 'All plants restored to optimal live-data operation.',
@@ -474,21 +631,27 @@ export async function simulateScenario(scenario) {
     for (const plant of sources) {
       if (plant.type !== 'solar') continue;
       affectedCount += 1;
-      plant.status = 'degraded';
-      plant.efficiencyPercent = 52;
-      plant.lastUpdated = now;
-      await plant.save();
 
       const prev = latestMap.get(plant._id.toString());
       const baselineMW =
         prev && prev.outputMW > 20 ? prev.outputMW : plant.ratedCapacityMW * 0.72;
-      const droppedMW = round2(baselineMW * 0.4); // 60% drop
+      const droppedMW = round2(clamp(baselineMW * 0.4, 0, plant.ratedCapacityMW));
+      const utilPct = calcUtilizationPct(droppedMW, plant.ratedCapacityMW);
+
+      plant.status = 'degraded';
+      plant.efficiencyPercent = utilPct;
+      plant.lastReadingSource = 'simulated';
+      plant.manualOverrideUntil = null;
+      plant.lastUpdated = now;
+      await plant.save();
 
       newTelemetry.push({
         sourceId: plant._id,
         sourceType: plant.type,
         outputMW: droppedMW,
-        efficiencyPercent: 52,
+        expectedOutputMW: round2(clamp(baselineMW, 0, plant.ratedCapacityMW)),
+        efficiencyPercent: utilPct,
+        readingSource: 'simulated',
         gridFrequencyHz: 49.91,
         weatherContext: {
           irradianceWm2: 260,
@@ -502,7 +665,7 @@ export async function simulateScenario(scenario) {
         sourceId: plant._id,
         severity: 'warning',
         title: 'Cloud Cover Transient — 60% Solar Drop',
-        description: `Dense convective cloud cover cut ${plant.name} irradiance to 260 W/m², reducing generation to ${droppedMW} MW.`,
+        description: `Dense convective cloud cover cut ${plant.name} irradiance to 260 W/m², reducing generation to ${droppedMW} MW (${utilPct}% utilization).`,
         status: 'active',
         createdAt: now,
       });
@@ -511,17 +674,24 @@ export async function simulateScenario(scenario) {
     for (const plant of sources) {
       if (plant.type !== 'wind') continue;
       affectedCount += 1;
+
+      const surgeMW = round2(plant.ratedCapacityMW * 0.96);
+      const utilPct = calcUtilizationPct(surgeMW, plant.ratedCapacityMW);
+
       plant.status = 'optimal';
-      plant.efficiencyPercent = 94;
+      plant.efficiencyPercent = utilPct;
+      plant.lastReadingSource = 'simulated';
+      plant.manualOverrideUntil = null;
       plant.lastUpdated = now;
       await plant.save();
 
-      const surgeMW = round2(plant.ratedCapacityMW * 0.96);
       newTelemetry.push({
         sourceId: plant._id,
         sourceType: plant.type,
         outputMW: surgeMW,
-        efficiencyPercent: 94,
+        expectedOutputMW: surgeMW,
+        efficiencyPercent: utilPct,
+        readingSource: 'simulated',
         gridFrequencyHz: 50.06,
         weatherContext: {
           irradianceWm2: 520,
@@ -535,7 +705,7 @@ export async function simulateScenario(scenario) {
         sourceId: plant._id,
         severity: 'info',
         title: 'High Wind Corridor Surge',
-        description: `${plant.name} sustained 13.8 m/s gusts, ramping wind dispatch to ${surgeMW} MW (96% rated).`,
+        description: `${plant.name} sustained 13.8 m/s gusts, ramping wind dispatch to ${surgeMW} MW (${utilPct}% utilization).`,
         status: 'active',
         createdAt: now,
       });
@@ -547,17 +717,24 @@ export async function simulateScenario(scenario) {
       sources[0];
 
     affectedCount = 1;
+    const prev = latestMap.get(target._id.toString());
+
     target.status = 'fault';
     target.efficiencyPercent = 0;
+    target.lastReadingSource = 'simulated';
+    target.manualOverrideUntil = null;
     target.lastUpdated = now;
     await target.save();
 
-    const prev = latestMap.get(target._id.toString());
     newTelemetry.push({
       sourceId: target._id,
       sourceType: target.type,
       outputMW: 0,
+      expectedOutputMW: round2(
+        prev?.expectedOutputMW || prev?.outputMW || target.ratedCapacityMW * 0.7
+      ),
       efficiencyPercent: 0,
+      readingSource: 'simulated',
       gridFrequencyHz: 49.81,
       weatherContext: {
         irradianceWm2: prev?.weatherContext?.irradianceWm2 ?? 740,
@@ -607,6 +784,17 @@ export async function getLatestPlantsWithTelemetry() {
 
   return sources.map((plant) => {
     const latest = readingMap.get(plant._id.toString()) || null;
+    const isDown = plant.status === 'fault' || plant.status === 'offline';
+    const currentOutputMW = isDown
+      ? 0
+      : round2(clamp(latest?.outputMW ?? 0, 0, plant.ratedCapacityMW));
+    const expectedOutputMW = round2(
+      clamp(latest?.expectedOutputMW ?? currentOutputMW, 0, plant.ratedCapacityMW)
+    );
+    const efficiencyPercent = isDown
+      ? 0
+      : calcUtilizationPct(currentOutputMW, plant.ratedCapacityMW);
+
     return {
       id: plant._id,
       name: plant.name,
@@ -614,9 +802,13 @@ export async function getLatestPlantsWithTelemetry() {
       location: plant.location,
       ratedCapacityMW: plant.ratedCapacityMW,
       status: plant.status,
-      efficiencyPercent: latest?.efficiencyPercent ?? plant.efficiencyPercent,
+      efficiencyPercent,
+      lastReadingSource:
+        latest?.readingSource || plant.lastReadingSource || 'weather_api',
+      manualOverrideUntil: plant.manualOverrideUntil || null,
       lastUpdated: plant.lastUpdated,
-      currentOutputMW: latest?.outputMW ?? 0,
+      currentOutputMW,
+      expectedOutputMW,
       gridFrequencyHz: latest?.gridFrequencyHz ?? 50.0,
       weatherContext: latest?.weatherContext ?? {
         irradianceWm2: 0,
@@ -657,8 +849,10 @@ export async function getGridOverview() {
   const totalOutputMW = round2(
     plants.reduce((sum, p) => sum + (p.currentOutputMW || 0), 0)
   );
-  const capacityUtilizationPercent =
-    totalCapacityMW > 0 ? round2((totalOutputMW / totalCapacityMW) * 100) : 0;
+  const capacityUtilizationPercent = calcUtilizationPct(
+    totalOutputMW,
+    totalCapacityMW
+  );
 
   const activeSourcesOnline = plants.filter(
     (p) => p.status !== 'offline' && p.status !== 'fault'
@@ -667,9 +861,11 @@ export async function getGridOverview() {
   const activePlants = plants.filter((p) => (p.currentOutputMW || 0) > 0);
   const fleetEfficiencyPercent =
     activePlants.length > 0
-      ? round2(
-          activePlants.reduce((sum, p) => sum + (p.efficiencyPercent || 0), 0) /
+      ? Number(
+          (
+            activePlants.reduce((sum, p) => sum + (p.efficiencyPercent || 0), 0) /
             activePlants.length
+          ).toFixed(1)
         )
       : 0;
 
@@ -693,10 +889,8 @@ export async function getGridOverview() {
   const reserveMarginPercent =
     demandMW > 0 ? round2(((totalOutputMW - demandMW) / demandMW) * 100) : 0;
 
-  // Estimate daily CO2 offset based on current generation rate projected across active hours
-  const estimatedCO2SavedTonsDay = round2(
-    totalOutputMW * 24 * 0.55 * CO2_TONS_PER_MWH
-  );
+  // Deterministic CO2 offset using India's 0.82 tCO2/MWh emission factor
+  const estimatedCO2SavedTonsDay = calcDailyCO2Tons(totalOutputMW);
 
   // Energy mix breakdown (include geothermal/other when present)
   const mixTotals = {
