@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Activity,
@@ -12,6 +12,10 @@ import {
 import api from '../api/axios';
 import Navbar from '../components/Navbar';
 import { useAuth } from '../context/AuthContext';
+import SparkleCursor from '../components/SparkleCursor';
+
+// lazy-loaded so three.js doesn't block first paint
+const Background3D = lazy(() => import('../components/Background3D'));
 
 const HIGHLIGHTS = [
   {
@@ -66,7 +70,11 @@ export default function Landing() {
   const isHealthy = health?.status === 'ok';
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
+    <div className="relative min-h-screen text-slate-100">
+      <Suspense fallback={null}>
+        <Background3D />
+      </Suspense>
+      <SparkleCursor />
       <Navbar />
 
       <main className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
