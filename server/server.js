@@ -1,4 +1,7 @@
 import 'dotenv/config';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
@@ -13,7 +16,13 @@ import plantsRoutes from './routes/plants.routes.js';
 import telemetryRoutes from './routes/telemetry.routes.js';
 import { ensureInitialDataSeeded } from './services/telemetry.service.js';
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const clientDistPath = path.resolve(__dirname, '../client/dist');
+const clientIndexPath = path.join(clientDistPath, 'index.html');
+const hasClientBundle = fs.existsSync(clientIndexPath);
+
 const app = express();
+app.set('trust proxy', 1);
 const PORT = Number(process.env.PORT) || 5000;
 
 const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
@@ -21,7 +30,7 @@ const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
   .map((origin) => origin.trim())
   .filter(Boolean);
 
-app.use(helmet());
+app.use(helmet({ contentSecurityPolicy: false }));
 app.use(
   cors({
     origin(origin, callback) {
@@ -36,27 +45,34 @@ app.use(
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true }));
 
-app.get('/', (_req, res) => {
-  res.json({
-    success: true,
-    message: 'UrjaSetu RS-02 Renewable Grid Monitoring API — Team TechForce',
-    docs: {
-      health: '/api/health',
-      auth: '/api/auth',
-      plants: '/api/plants',
-      telemetry: '/api/telemetry',
-      alerts: '/api/alerts',
-      ai: '/api/ai',
-    },
-  });
-});
-
 app.use('/api/health', healthRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/plants', plantsRoutes);
 app.use('/api/telemetry', telemetryRoutes);
 app.use('/api/alerts', alertsRoutes);
 app.use('/api/ai', aiRoutes);
+
+if (hasClientBundle) {
+  app.use(express.static(clientDistPath));
+  app.get(/^(?!\/api).*/, (_req, res) => {
+    res.sendFile(clientIndexPath);
+  });
+} else {
+  app.get('/', (_req, res) => {
+    res.json({
+      success: true,
+      message: 'UrjaSetu RS-02 Renewable Grid Monitoring API — Team TechForce',
+      docs: {
+        health: '/api/health',
+        auth: '/api/auth',
+        plants: '/api/plants',
+        telemetry: '/api/telemetry',
+        alerts: '/api/alerts',
+        ai: '/api/ai',
+      },
+    });
+  });
+}
 
 app.use(notFoundHandler);
 app.use(errorHandler);
