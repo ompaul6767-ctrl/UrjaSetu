@@ -69,6 +69,14 @@ export const DEFAULT_PLANTS = [
     status: 'optimal',
     efficiencyPercent: 88,
   },
+  {
+    name: 'Puga Geothermal Unit 1',
+    type: 'geothermal',
+    location: { city: 'Leh', state: 'Ladakh', lat: 33.2266, lng: 78.3168 },
+    ratedCapacityMW: 40,
+    status: 'optimal',
+    efficiencyPercent: 92,
+  },
 ];
 
 // CO2 offset factor: ~0.72 metric tons CO2 saved per MWh of clean generation vs coal baseline
@@ -201,7 +209,7 @@ export function computeGeneration(plant, weather, options = {}) {
     }
 
     rawOutputMW = plant.ratedCapacityMW * clamp(capacityFactor, 0, 0.98);
-    efficiencyPercent = v >= cutIn ? clamp(78 + capacityFactor * 16, 62, 95) : 35;
+    efficiencyPercent = v >= cutIn ? clamp(78 + capacityFactor * 16, 62, 95) : 0;
   } else if (plant.type === 'hydro') {
     const jitter = 0.8 + ((Math.sin(Date.now() / 120000) + 1) * 0.05);
     const factor = forceOutputFactor ?? jitter;
@@ -212,6 +220,11 @@ export function computeGeneration(plant, weather, options = {}) {
     const factor = forceOutputFactor ?? jitter;
     rawOutputMW = plant.ratedCapacityMW * clamp(factor, 0.6, 0.94);
     efficiencyPercent = clamp(85 + factor * 5, 76, 93);
+  } else if (plant.type === 'geothermal' || plant.type === 'other') {
+    const jitter = 0.88 + ((Math.sin(Date.now() / 180000) + 1) * 0.03);
+    const factor = forceOutputFactor ?? jitter;
+    rawOutputMW = plant.ratedCapacityMW * clamp(factor, 0.7, 0.96);
+    efficiencyPercent = clamp(88 + factor * 5, 82, 95);
   }
 
   const adjustedOutput = clamp(
@@ -250,6 +263,8 @@ export async function generate24hHistory(sources) {
         factor = 0.78 + Math.sin((hour / 24) * 2 * Math.PI) * 0.08;
       } else if (plant.type === 'biomass') {
         factor = 0.84 + Math.cos((hour / 24) * 2 * Math.PI) * 0.05;
+      } else if (plant.type === 'geothermal' || plant.type === 'other') {
+        factor = 0.9 + Math.sin((hour / 24) * 2 * Math.PI) * 0.02;
       }
 
       const generated = computeGeneration(plant, weather, {
@@ -612,8 +627,18 @@ export async function getLatestPlantsWithTelemetry() {
   });
 }
 
+function estimateRegionalDemandMW(totalCapacityMW, date = new Date()) {
+  const hour = getIstHour(date);
+  // Typical Indian grid diurnal load curve: morning & evening peaks, lower overnight base
+  const loadFactor =
+    0.56 +
+    0.12 * Math.sin(((hour - 8) / 24) * 2 * Math.PI) +
+    0.07 * Math.cos(((hour - 19) / 12) * 2 * Math.PI);
+  return round2(Math.max(100, totalCapacityMW * clamp(loadFactor, 0.42, 0.82)));
+}
+
 /**
- * Build unified grid overview KPIs, energy mix, and 24-hour stacked series.
+ * Build unified grid overview KPIs, grid balance, energy mix, and 24-hour stacked series.
  */
 export async function getGridOverview() {
   const [plants, activeAlertsCount, recentTelemetry] = await Promise.all([
@@ -639,6 +664,15 @@ export async function getGridOverview() {
     (p) => p.status !== 'offline' && p.status !== 'fault'
   ).length;
 
+  const activePlants = plants.filter((p) => (p.currentOutputMW || 0) > 0);
+  const fleetEfficiencyPercent =
+    activePlants.length > 0
+      ? round2(
+          activePlants.reduce((sum, p) => sum + (p.efficiencyPercent || 0), 0) /
+            activePlants.length
+        )
+      : 0;
+
   const avgGridFrequencyHz =
     plants.length > 0
       ? round2(
@@ -647,26 +681,63 @@ export async function getGridOverview() {
         )
       : 50.0;
 
-  // Estimate daily CO2 offset based on current generation rate projected across active hours
-  const estimatedCO2SavedTonsDay = round2(totalOutputMW * 24 * 0.55 * CO2_TONS_PER_MWH);
+  // Grid Balance metrics (Supply vs Regional Demand)
+  const demandMW = estimateRegionalDemandMW(totalCapacityMW, new Date());
+  const netBalanceMW = round2(totalOutputMW - demandMW);
+  const balanceStatus =
+    Math.abs(netBalanceMW) <= demandMW * 0.05
+      ? 'Balanced'
+      : netBalanceMW > 0
+      ? 'Surplus'
+      : 'Deficit';
+  const reserveMarginPercent =
+    demandMW > 0 ? round2(((totalOutputMW - demandMW) / demandMW) * 100) : 0;
 
-  // Energy mix breakdown
-  const mixTotals = { solar: 0, wind: 0, hydro: 0, biomass: 0 };
+  // Estimate daily CO2 offset based on current generation rate projected across active hours
+  const estimatedCO2SavedTonsDay = round2(
+    totalOutputMW * 24 * 0.55 * CO2_TONS_PER_MWH
+  );
+
+  // Energy mix breakdown (include geothermal/other when present)
+  const mixTotals = {
+    solar: 0,
+    wind: 0,
+    hydro: 0,
+    biomass: 0,
+    geothermal: 0,
+    other: 0,
+  };
   for (const p of plants) {
     mixTotals[p.type] = round2((mixTotals[p.type] || 0) + (p.currentOutputMW || 0));
   }
 
-  const energyMix = Object.entries(mixTotals).map(([type, outputMW]) => ({
+  const activeTypes = ['solar', 'wind', 'hydro', 'biomass'];
+  if (plants.some((p) => p.type === 'geothermal') || mixTotals.geothermal > 0) {
+    activeTypes.push('geothermal');
+  }
+  if (plants.some((p) => p.type === 'other') || mixTotals.other > 0) {
+    activeTypes.push('other');
+  }
+
+  const energyMix = activeTypes.map((type) => ({
     type,
     name: type.charAt(0).toUpperCase() + type.slice(1),
-    outputMW,
+    outputMW: mixTotals[type] || 0,
     sharePercent:
-      totalOutputMW > 0 ? round2((outputMW / totalOutputMW) * 100) : 0,
+      totalOutputMW > 0
+        ? round2(((mixTotals[type] || 0) / totalOutputMW) * 100)
+        : 0,
   }));
 
-  // Group telemetry into 15-minute buckets for clean stacked AreaChart
+  // Group telemetry into 15-minute buckets and carry forward each active plant's
+  // latest output so single-source simulations never zero out other sources.
+  const validPlantIds = new Set(plants.map((p) => p.id.toString()));
   const bucketMap = new Map();
+
   for (const row of recentTelemetry) {
+    const srcId = row.sourceId.toString();
+    if (!validPlantIds.has(srcId)) continue;
+
     const dt = new Date(row.timestamp);
     dt.setSeconds(0, 0);
     dt.setMinutes(Math.floor(dt.getMinutes() / 15) * 15);
@@ -675,49 +746,94 @@ export async function getGridOverview() {
     if (!bucketMap.has(key)) {
       bucketMap.set(key, {
         timestamp: key,
+        date: dt,
         label: dt.toLocaleTimeString('en-IN', {
           hour: '2-digit',
           minute: '2-digit',
           hour12: false,
+          timeZone: 'Asia/Kolkata',
         }),
-        _sources: new Map(),
+        _updates: new Map(),
       });
     }
 
-    bucketMap.get(key)._sources.set(row.sourceId.toString(), {
+    bucketMap.get(key)._updates.set(srcId, {
       type: row.sourceType,
       mw: row.outputMW,
     });
   }
 
-  const timeSeries = Array.from(bucketMap.values())
-    .sort((a, b) => a.timestamp.localeCompare(b.timestamp))
-    .slice(-32)
-    .map((bucket) => {
-      const totals = { solar: 0, wind: 0, hydro: 0, biomass: 0 };
-      for (const entry of bucket._sources.values()) {
-        totals[entry.type] = round2((totals[entry.type] || 0) + entry.mw);
-      }
-      return {
-        timestamp: bucket.timestamp,
-        label: bucket.label,
-        ...totals,
-        total: round2(
-          totals.solar + totals.wind + totals.hydro + totals.biomass
-        ),
-      };
-    });
+  const sortedBuckets = Array.from(bucketMap.values()).sort((a, b) =>
+    a.timestamp.localeCompare(b.timestamp)
+  );
+
+  const runningBySource = new Map();
+  const fullSeries = sortedBuckets.map((bucket) => {
+    for (const [srcId, entry] of bucket._updates.entries()) {
+      runningBySource.set(srcId, entry);
+    }
+
+    const totals = {
+      solar: 0,
+      wind: 0,
+      hydro: 0,
+      biomass: 0,
+      geothermal: 0,
+      other: 0,
+    };
+    for (const entry of runningBySource.values()) {
+      totals[entry.type] = round2((totals[entry.type] || 0) + entry.mw);
+    }
+
+    const bucketDemand = estimateRegionalDemandMW(totalCapacityMW, bucket.date);
+    return {
+      timestamp: bucket.timestamp,
+      label: bucket.label,
+      ...totals,
+      total: round2(
+        totals.solar +
+          totals.wind +
+          totals.hydro +
+          totals.biomass +
+          totals.geothermal +
+          totals.other
+      ),
+      demandMW: bucketDemand,
+    };
+  });
+
+  // Guarantee the rightmost point matches live KPIs & plant cards 1:1
+  const timeSeries = fullSeries.slice(-32);
+  if (timeSeries.length > 0) {
+    const lastIdx = timeSeries.length - 1;
+    timeSeries[lastIdx] = {
+      ...timeSeries[lastIdx],
+      solar: mixTotals.solar,
+      wind: mixTotals.wind,
+      hydro: mixTotals.hydro,
+      biomass: mixTotals.biomass,
+      geothermal: mixTotals.geothermal,
+      other: mixTotals.other,
+      total: totalOutputMW,
+      demandMW,
+    };
+  }
 
   return {
     kpis: {
       totalOutputMW,
       totalCapacityMW,
       capacityUtilizationPercent,
+      fleetEfficiencyPercent,
       activeSourcesOnline,
       totalSources: plants.length,
       activeAlertsCount,
       estimatedCO2SavedTonsDay,
       gridFrequencyHz: avgGridFrequencyHz,
+      demandMW,
+      netBalanceMW,
+      balanceStatus,
+      reserveMarginPercent,
     },
     energyMix,
     timeSeries,

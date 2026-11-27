@@ -11,7 +11,7 @@ const telemetrySchema = new mongoose.Schema(
     sourceType: {
       type: String,
       required: true,
-      enum: ['solar', 'wind', 'hydro', 'biomass'],
+      enum: ['solar', 'wind', 'hydro', 'biomass', 'geothermal', 'other'],
     },
     outputMW: {
       type: Number,

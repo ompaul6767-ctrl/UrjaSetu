@@ -11,7 +11,7 @@ const energySourceSchema = new mongoose.Schema(
     type: {
       type: String,
       required: [true, 'Source type is required'],
-      enum: ['solar', 'wind', 'hydro', 'biomass'],
+      enum: ['solar', 'wind', 'hydro', 'biomass', 'geothermal', 'other'],
     },
     location: {
       city: { type: String, required: true, trim: true },
