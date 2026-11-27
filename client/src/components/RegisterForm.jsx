@@ -1,23 +1,19 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Eye, EyeOff, Loader2, UserPlus } from 'lucide-react';
-import Alert from './Alert';
-import { useToast } from './Toast';
-import { useAuth } from '../context/AuthContext';
 
-export default function RegisterForm({
-  onSuccess,
-  onSwitchMode,
-  nameInputRef,
-  titleId = 'register-heading',
-  glass = false,
-}) {
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Loader2, UserPlus, Eye, EyeOff } from 'lucide-react';
+import Alert from './Alert';
+import { useAuth } from '../context/AuthContext';
+import { useToast } from './Toast';
+
+export default function RegisterForm({ onSuccess, onSwitchMode }) {
   const { register } = useAuth();
   const { showToast } = useToast();
+  const navigate = useNavigate();
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [role, setRole] = useState('operator');
+  const [role, setRole] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -27,17 +23,6 @@ export default function RegisterForm({
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
-
-    const trimmedName = name.trim();
-    if (trimmedName.length < 2 || trimmedName.length > 80) {
-      setError('Name must be between 2 and 80 characters.');
-      return;
-    }
-
-    if (!['operator', 'manager'].includes(role)) {
-      setError('Please select a valid role.');
-      return;
-    }
 
     if (password.length < 8) {
       setError('Password must be at least 8 characters long.');
@@ -49,44 +34,55 @@ export default function RegisterForm({
       return;
     }
 
+    if (!['operator', 'manager'].includes(role)) {
+      setError('Please select a valid role.');
+      return;
+    }
+
     setSubmitting(true);
+
     try {
       await register({
-        name: trimmedName,
+        name: name.trim(),
         email: email.trim(),
         password,
         role,
       });
+
       showToast({
         variant: 'success',
         title: 'Account ready',
         message: 'Welcome to UrjaSetu!',
       });
-      onSuccess?.();
+
+      if (onSuccess) {
+        onSuccess();
+      } else {
+        navigate('/dashboard', { replace: true });
+      }
     } catch (err) {
       setError(
-        err.response?.data?.message || 'Registration failed. Please try again.'
+        err.response?.data?.message ||
+          'Registration failed. Please try again.'
       );
     } finally {
       setSubmitting(false);
     }
   };
 
-  const inputClasses = glass
-    ? 'w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-400 focus:border-emerald-400/50 focus:outline-none focus:ring-2 focus:ring-emerald-400/50'
-    : 'w-full rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none';
-  const labelClasses =
+  const inputClass =
+    'w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-400 focus:border-emerald-400/60 focus:outline-none focus:ring-2 focus:ring-emerald-400/30';
+
+  const labelClass =
     'mb-1.5 block text-xs font-medium uppercase tracking-wider text-slate-300';
 
   return (
-    <>
+    <div>
       <div className="mb-6">
-        <h1
-          id={titleId}
-          className={`text-2xl font-bold text-white ${glass ? 'pr-10' : ''}`}
-        >
-          Create account
+        <h1 id="auth-title" className="text-2xl font-bold text-white">
+          Create your account
         </h1>
+
         <p className="mt-1 text-sm text-slate-400">
           Register as a Grid Operator or Plant Manager on UrjaSetu.
         </p>
@@ -100,12 +96,13 @@ export default function RegisterForm({
       />
 
       <form onSubmit={handleSubmit} className="space-y-4">
+        {/* Full Name */}
         <div>
-          <label htmlFor="name" className={labelClasses}>
+          <label htmlFor="name" className={labelClass}>
             Full Name
           </label>
+
           <input
-            ref={nameInputRef}
             id="name"
             type="text"
             required
@@ -113,46 +110,34 @@ export default function RegisterForm({
             maxLength={80}
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Aarav Sharma"
-            className={inputClasses}
+            placeholder="Your full name"
+            className={inputClass}
           />
         </div>
 
+        {/* Email */}
         <div>
-          <label htmlFor="reg-email" className={labelClasses}>
+          <label htmlFor="reg-email" className={labelClass}>
             Email
           </label>
+
           <input
             id="reg-email"
             type="email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@urjasetu.in"
-            className={inputClasses}
+            placeholder="you@example.com"
+            className={inputClass}
           />
         </div>
 
+        {/* Password */}
         <div>
-          <label htmlFor="reg-role" className={labelClasses}>
-            Select Role
-          </label>
-          <select
-            id="reg-role"
-            required
-            value={role}
-            onChange={(e) => setRole(e.target.value)}
-            className={`${inputClasses} [&>option]:bg-slate-900`}
-          >
-            <option value="operator">Grid Operator</option>
-            <option value="manager">Plant Manager</option>
-          </select>
-        </div>
-
-        <div>
-          <label htmlFor="reg-password" className={labelClasses}>
+          <label htmlFor="reg-password" className={labelClass}>
             Password
           </label>
+
           <div className="relative">
             <input
               id="reg-password"
@@ -163,8 +148,9 @@ export default function RegisterForm({
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="At least 8 characters"
-              className={`${inputClasses} pr-11`}
+              className={`${inputClass} pr-12`}
             />
+
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
@@ -172,18 +158,20 @@ export default function RegisterForm({
               className="absolute inset-y-0 right-3 flex items-center text-slate-400 hover:text-white"
             >
               {showPassword ? (
-                <EyeOff className="h-4 w-4" />
+                <EyeOff className="h-5 w-5" />
               ) : (
-                <Eye className="h-4 w-4" />
+                <Eye className="h-5 w-5" />
               )}
             </button>
           </div>
         </div>
 
+        {/* Confirm Password */}
         <div>
-          <label htmlFor="confirm-password" className={labelClasses}>
+          <label htmlFor="confirm-password" className={labelClass}>
             Confirm Password
           </label>
+
           <input
             id="confirm-password"
             type="password"
@@ -191,10 +179,34 @@ export default function RegisterForm({
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
             placeholder="Re-enter password"
-            className={inputClasses}
+            className={inputClass}
           />
         </div>
 
+        {/* Role Selection */}
+        <div>
+          <label htmlFor="reg-role" className={labelClass}>
+            Select Role
+          </label>
+
+          <select
+            id="reg-role"
+            name="role"
+            required
+            value={role}
+            onChange={(e) => setRole(e.target.value)}
+            className={`${inputClass} [&>option]:bg-slate-900`}
+          >
+            <option value="" disabled>
+              Select a role
+            </option>
+
+            <option value="operator">Grid Operator</option>
+            <option value="manager">Plant Manager</option>
+          </select>
+        </div>
+
+        {/* Submit */}
         <button
           type="submit"
           disabled={submitting}
@@ -205,12 +217,16 @@ export default function RegisterForm({
           ) : (
             <UserPlus className="h-4 w-4" />
           )}
-          <span>{submitting ? 'Creating account...' : 'Create Account'}</span>
+
+          <span>
+            {submitting ? 'Creating account...' : 'Create Account'}
+          </span>
         </button>
       </form>
 
       <p className="mt-6 text-center text-sm text-slate-400">
         Already have an account?{' '}
+
         {onSwitchMode ? (
           <button
             type="button"
@@ -228,6 +244,6 @@ export default function RegisterForm({
           </Link>
         )}
       </p>
-    </>
+    </div>
   );
 }

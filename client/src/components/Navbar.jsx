@@ -8,12 +8,11 @@ export default function Navbar({
   onSignInClick,
   onGetStartedClick,
 }) {
-  const { user, isAuthenticated, logout } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const navigate = useNavigate();
 
   const handleLogout = () => {
-    logout();
-    navigate('/login');
+    navigate('/logout', { replace: true });
   };
 
   return (
