@@ -1,0 +1,84 @@
+import 'dotenv/config';
+import cors from 'cors';
+import express from 'express';
+import helmet from 'helmet';
+import mongoose from 'mongoose';
+import { connectDB } from './config/db.js';
+import { errorHandler, notFoundHandler } from './middleware/error.middleware.js';
+import aiRoutes from './routes/ai.routes.js';
+import authRoutes from './routes/auth.routes.js';
+import healthRoutes from './routes/health.routes.js';
+
+const app = express();
+const PORT = Number(process.env.PORT) || 5000;
+
+const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+app.use(helmet());
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error(`CORS blocked for origin: ${origin}`));
+    },
+    credentials: true,
+  })
+);
+app.use(express.json({ limit: '2mb' }));
+app.use(express.urlencoded({ extended: true }));
+
+app.get('/', (_req, res) => {
+  res.json({
+    success: true,
+    message: 'Team TechForce Base API — Avishkaar Season 4',
+    docs: {
+      health: '/api/health',
+      auth: '/api/auth',
+      ai: '/api/ai',
+    },
+  });
+});
+
+app.use('/api/health', healthRoutes);
+app.use('/api/auth', authRoutes);
+app.use('/api/ai', aiRoutes);
+
+app.use(notFoundHandler);
+app.use(errorHandler);
+
+let server;
+
+async function startServer() {
+  try {
+    await connectDB();
+    server = app.listen(PORT, () => {
+      console.log(`[Server] Running on http://localhost:${PORT}`);
+    });
+  } catch (err) {
+    console.error('[Server] Startup failed:', err.message);
+    process.exit(1);
+  }
+}
+
+async function shutdown(signal) {
+  console.log(`\n[Server] Received ${signal}. Shutting down gracefully...`);
+  if (server) {
+    await new Promise((resolve) => server.close(resolve));
+  }
+  await mongoose.disconnect();
+  process.exit(0);
+}
+
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+
+if (process.env.NODE_ENV !== 'test') {
+  startServer();
+}
+
+export default app;
