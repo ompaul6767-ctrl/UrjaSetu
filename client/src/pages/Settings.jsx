@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Loader2, Save, Server, UserCheck } from 'lucide-react';
+import api from '../api/axios';
 import Alert from '../components/Alert';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../context/AuthContext';
@@ -12,8 +13,7 @@ export default function Settings() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  const apiBaseUrl =
-    import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+  const apiBaseUrl = api.defaults.baseURL;
 
   const handleSave = async (e) => {
     e.preventDefault();

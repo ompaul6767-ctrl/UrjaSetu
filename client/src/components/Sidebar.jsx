@@ -197,7 +197,7 @@ export default function Sidebar({ gridStatus }) {
           </div>
           {!collapsed && (
             <p className="mt-3 text-center text-[10px] font-medium tracking-wide text-slate-500">
-              RS-02 - TechForce
+              UrjaSetu GridOS
             </p>
           )}
         </div>
