@@ -36,7 +36,7 @@ export default function AuthModal({ open, onClose, initialMode }) {
 
       if (event.key !== 'Tab' || !dialogRef.current) return;
       const focusableElements = dialogRef.current.querySelectorAll(
-        'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
       );
       const first = focusableElements[0];
       const last = focusableElements[focusableElements.length - 1];
