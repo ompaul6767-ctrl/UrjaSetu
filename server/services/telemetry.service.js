@@ -1035,6 +1035,82 @@ export async function getGridOverview() {
   };
 }
 
+export async function getPublicGridSummary() {
+  const overview = await getGridOverview();
+  const sourceTypes = ['solar', 'wind', 'hydro', 'biomass'];
+  const sources = Object.fromEntries(
+    sourceTypes.map((type) => {
+      const plants = overview.plants.filter((plant) => plant.type === type);
+      const outputMW = round2(
+        plants.reduce((sum, plant) => sum + (plant.currentOutputMW || 0), 0)
+      );
+      const capacityMW = round2(
+        plants.reduce((sum, plant) => sum + (plant.ratedCapacityMW || 0), 0)
+      );
+      const efficiencyPct =
+        plants.length > 0
+          ? Number(
+              (
+                plants.reduce((sum, plant) => sum + (plant.efficiencyPercent || 0), 0) /
+                plants.length
+              ).toFixed(1)
+            )
+          : 0;
+      const onlinePlants = plants.filter(
+        (plant) => plant.status !== 'offline' && plant.status !== 'fault'
+      );
+      const status =
+        plants.length === 0 || onlinePlants.length === 0
+          ? 'Offline'
+          : plants.some((plant) => plant.status !== 'optimal')
+          ? 'Degraded'
+          : 'Online';
+
+      return [
+        type,
+        {
+          outputMW,
+          capacityMW,
+          efficiencyPct,
+          status,
+          plants: plants.length,
+        },
+      ];
+    })
+  );
+  const sourceTimes = overview.plants
+    .map((plant) => new Date(plant.lastUpdated).getTime())
+    .filter(Number.isFinite);
+  const dataSources = new Set(
+    overview.plants.map((plant) => plant.lastReadingSource)
+  );
+  const dataSource = dataSources.has('simulated')
+    ? 'simulated'
+    : overview.plants.length > 0 &&
+      Array.from(dataSources).every((source) => source === 'weather_api')
+    ? 'open-meteo'
+    : 'fallback';
+  const kpis = overview.kpis;
+
+  return {
+    updatedAt: sourceTimes.length
+      ? new Date(Math.max(...sourceTimes)).toISOString()
+      : null,
+    dataSource,
+    totals: {
+      outputMW: kpis.totalOutputMW,
+      capacityMW: kpis.totalCapacityMW,
+      demandMW: kpis.demandMW,
+      balanceMW: kpis.netBalanceMW,
+      efficiencyPct: kpis.fleetEfficiencyPercent,
+      sourcesOnline: kpis.activeSourcesOnline,
+      sourcesTotal: kpis.totalSources,
+      frequencyHz: kpis.gridFrequencyHz,
+    },
+    sources,
+  };
+}
+
 /**
  * Automatically seed demo users, plants, 24h telemetry, and sample alerts on a fresh database.
  */

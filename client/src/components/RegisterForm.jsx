@@ -1,7 +1,7 @@
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Loader2, UserPlus, Eye, EyeOff } from 'lucide-react';
+import { Loader2, UserPlus, Eye, EyeOff, ChevronDown } from 'lucide-react';
 import Alert from './Alert';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from './Toast';
@@ -19,6 +19,26 @@ export default function RegisterForm({ onSuccess, onSwitchMode }) {
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [roleOpen, setRoleOpen] = useState(false);
+  const [activeRoleIndex, setActiveRoleIndex] = useState(0);
+  const roleDropdownRef = useRef(null);
+
+  const roles = [
+    { value: 'operator', label: 'Grid Operator' },
+    { value: 'manager', label: 'Plant Manager' },
+  ];
+
+  useEffect(() => {
+    const handleOutsidePointerDown = (event) => {
+      if (!roleDropdownRef.current?.contains(event.target)) {
+        setRoleOpen(false);
+      }
+    };
+
+    document.addEventListener('pointerdown', handleOutsidePointerDown);
+    return () =>
+      document.removeEventListener('pointerdown', handleOutsidePointerDown);
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -72,9 +92,56 @@ export default function RegisterForm({ onSuccess, onSwitchMode }) {
 
   const inputClass =
     'w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-400 focus:border-emerald-400/60 focus:outline-none focus:ring-2 focus:ring-emerald-400/30';
+  const roleInputClass = inputClass.replace(
+    'border-white/10',
+    'border-emerald-500/30'
+  );
 
   const labelClass =
     'mb-1.5 block text-xs font-medium uppercase tracking-wider text-slate-300';
+
+  const openRoleDropdown = () => {
+    const selectedIndex = roles.findIndex((option) => option.value === role);
+    setActiveRoleIndex(selectedIndex >= 0 ? selectedIndex : 0);
+    setRoleOpen(true);
+  };
+
+  const selectRole = (index) => {
+    setRole(roles[index].value);
+    setActiveRoleIndex(index);
+    setRoleOpen(false);
+  };
+
+  const handleRoleKeyDown = (event) => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (!roleOpen) {
+        openRoleDropdown();
+        return;
+      }
+
+      const direction = event.key === 'ArrowDown' ? 1 : -1;
+      setActiveRoleIndex(
+        (currentIndex) => (currentIndex + direction + roles.length) % roles.length
+      );
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      if (roleOpen) {
+        selectRole(activeRoleIndex);
+      } else {
+        openRoleDropdown();
+      }
+    } else if (event.key === 'Escape' && roleOpen) {
+      event.preventDefault();
+      setRoleOpen(false);
+    } else if (event.key === 'Home' && roleOpen) {
+      event.preventDefault();
+      setActiveRoleIndex(0);
+    } else if (event.key === 'End' && roleOpen) {
+      event.preventDefault();
+      setActiveRoleIndex(roles.length - 1);
+    }
+  };
 
   return (
     <div>
@@ -185,25 +252,76 @@ export default function RegisterForm({ onSuccess, onSwitchMode }) {
 
         {/* Role Selection */}
         <div>
-          <label htmlFor="reg-role" className={labelClass}>
+          <label id="reg-role-label" htmlFor="reg-role" className={labelClass}>
             Select Role
           </label>
 
-          <select
-            id="reg-role"
-            name="role"
-            required
-            value={role}
-            onChange={(e) => setRole(e.target.value)}
-            className={`${inputClass} [&>option]:bg-slate-900`}
-          >
-            <option value="" disabled>
-              Select a role
-            </option>
+          <div ref={roleDropdownRef} className="relative">
+            <button
+              id="reg-role"
+              type="button"
+              name="role"
+              role="combobox"
+              aria-labelledby="reg-role-label"
+              aria-haspopup="listbox"
+              aria-expanded={roleOpen}
+              aria-controls="reg-role-options"
+              aria-activedescendant={
+                roleOpen ? `reg-role-option-${activeRoleIndex}` : undefined
+              }
+              aria-required="true"
+              onClick={() => (roleOpen ? setRoleOpen(false) : openRoleDropdown())}
+              onKeyDown={handleRoleKeyDown}
+              className={`${roleInputClass} flex items-center justify-between text-left focus:border-emerald-400/60 focus:ring-emerald-400/30`}
+              onBlur={(event) => {
+                if (!roleDropdownRef.current?.contains(event.relatedTarget)) {
+                  setRoleOpen(false);
+                }
+              }}
+            >
+              <span className={role ? 'text-white' : 'text-slate-400'}>
+                {roles.find((option) => option.value === role)?.label ||
+                  'Select a role'}
+              </span>
+              <ChevronDown
+                aria-hidden="true"
+                className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 ${
+                  roleOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
 
-            <option value="operator">Grid Operator</option>
-            <option value="manager">Plant Manager</option>
-          </select>
+            <ul
+              id="reg-role-options"
+              role="listbox"
+              aria-labelledby="reg-role-label"
+              aria-hidden={!roleOpen}
+              className={`absolute left-0 right-0 z-20 mt-2 overflow-hidden rounded-xl border border-white/10 bg-slate-950/95 p-1.5 text-sm text-white shadow-xl shadow-black/40 backdrop-blur-xl transition-all duration-150 ease-out ${
+                roleOpen
+                  ? 'visible translate-y-0 opacity-100'
+                  : 'invisible -translate-y-1 opacity-0'
+              }`}
+            >
+              {roles.map((option, index) => (
+                <li
+                  key={option.value}
+                  id={`reg-role-option-${index}`}
+                  role="option"
+                  aria-selected={role === option.value}
+                  onMouseEnter={() => setActiveRoleIndex(index)}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => selectRole(index)}
+                  className={`cursor-pointer rounded-lg px-3 py-2.5 transition-colors ${
+                    activeRoleIndex === index
+                      ? 'bg-emerald-500/15 text-emerald-300'
+                      : 'text-white hover:bg-emerald-500/15 hover:text-emerald-300'
+                  }`}
+                >
+                  {option.label}
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
 
         {/* Submit */}

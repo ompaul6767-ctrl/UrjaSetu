@@ -13,6 +13,7 @@ import alertsRoutes from './routes/alerts.routes.js';
 import authRoutes from './routes/auth.routes.js';
 import healthRoutes from './routes/health.routes.js';
 import plantsRoutes from './routes/plants.routes.js';
+import publicRoutes from './routes/public.routes.js';
 import telemetryRoutes from './routes/telemetry.routes.js';
 import { ensureInitialDataSeeded } from './services/telemetry.service.js';
 
@@ -71,6 +72,7 @@ app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true }));
 
 app.use('/api/health', healthRoutes);
+app.use('/api/public', publicRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/plants', plantsRoutes);
 app.use('/api/sources', plantsRoutes);

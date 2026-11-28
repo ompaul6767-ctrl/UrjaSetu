@@ -1,6 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion, useInView, useReducedMotion } from 'framer-motion';
+import {
+  animate,
+  motion,
+  useInView,
+  useMotionValue,
+  useReducedMotion,
+  useTransform,
+} from 'framer-motion';
 import {
   Activity,
   ArrowRight,
@@ -14,6 +21,7 @@ import {
   Wind,
 } from 'lucide-react';
 import { SOURCE_META } from '../utils/energyTheme';
+import usePublicSummary from '../hooks/usePublicSummary';
 import RevealWrapper from './reveals/RevealWrapper';
 import BiomassConnector from './connectors/BiomassConnector';
 import HydroConnector from './connectors/HydroConnector';
@@ -82,6 +90,233 @@ const FEATURES = [
   { label: 'Historical Performance', icon: LineChart },
   { label: 'AI Insights', icon: BrainCircuit },
 ];
+
+function LoadingLine({ className }) {
+  return <span className={`block rounded bg-white/10 motion-safe:animate-pulse ${className}`} />;
+}
+
+function LiveSourceData({ source, cardRef, summary, updatedAt, loading, error, now }) {
+  const meta = SOURCE_META[source.type];
+  const data = summary?.sources?.[source.type];
+  const reduceMotion = useReducedMotion();
+  const output = Number(data?.outputMW) || 0;
+  const count = useMotionValue(output);
+  const displayOutput = useTransform(count, (value) => value.toFixed(1));
+  const previousOutput = useRef(output);
+  const hasData = Boolean(summary && data);
+  const capacity = Number(data?.capacityMW) || 0;
+  const progress = capacity > 0 ? Math.min(100, Math.max(0, (output / capacity) * 100)) : 0;
+  const ageSeconds = updatedAt ? Math.max(0, (now - new Date(updatedAt).getTime()) / 1000) : Infinity;
+  const fresh = hasData && Number.isFinite(ageSeconds) && ageSeconds < 30;
+  const status = data?.status || 'Offline';
+
+  useEffect(() => {
+    if (!hasData) return undefined;
+    if (reduceMotion) {
+      count.set(output);
+      previousOutput.current = output;
+      return undefined;
+    }
+    if (previousOutput.current !== output) {
+      const controls = animate(count, output, { duration: 0.65, ease: 'easeOut' });
+      previousOutput.current = output;
+      return () => controls.stop();
+    }
+    count.set(output);
+    previousOutput.current = output;
+    return undefined;
+  }, [count, hasData, output, reduceMotion]);
+
+  const statusClass = status === 'Online'
+    ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300'
+    : status === 'Degraded'
+    ? 'border-amber-500/30 bg-amber-500/10 text-amber-300'
+    : 'border-rose-500/30 bg-rose-500/10 text-rose-300';
+  const label = hasData
+    ? `${meta.label}: ${output.toFixed(1)} megawatts, ${Math.round(Number(data.efficiencyPct) || 0)} percent efficiency, ${status}`
+    : `${meta.label}: live data unavailable`;
+
+  return (
+    <article
+      ref={cardRef}
+      aria-label={label}
+      aria-busy={loading && !summary}
+      className="relative flex min-h-40 flex-col items-center gap-2 rounded-2xl border border-slate-800 bg-slate-950/70 p-3 sm:min-h-44 sm:p-4"
+    >
+      <div
+        className="flex h-11 w-11 items-center justify-center rounded-xl"
+        style={{ backgroundColor: `${meta.color}18`, color: meta.color }}
+      >
+        <source.icon className="h-5 w-5" aria-hidden="true" />
+      </div>
+      <div className="flex items-center gap-2">
+        <span className="text-xs font-semibold text-slate-300">{meta.label}</span>
+        <span
+          className={`h-1.5 w-1.5 rounded-full ${
+            fresh && !reduceMotion ? 'animate-pulse bg-emerald-400' : fresh ? 'bg-emerald-400' : 'bg-slate-600'
+          }`}
+          aria-label={fresh ? 'Fresh data' : 'Data is not fresh'}
+        />
+      </div>
+
+      <div className="flex min-h-7 items-baseline justify-center gap-1 whitespace-nowrap">
+        {loading && !summary ? (
+          <LoadingLine className="h-6 w-24" />
+        ) : hasData ? (
+          <>
+            <motion.span className="whitespace-nowrap text-[clamp(1.1rem,1.8vw,1.5rem)] font-semibold leading-none tabular-nums text-white">
+              {displayOutput}
+            </motion.span>
+            <span className="whitespace-nowrap text-xs text-slate-400">MW</span>
+          </>
+        ) : (
+          <span className="whitespace-nowrap text-[clamp(1.1rem,1.8vw,1.5rem)] font-semibold leading-none tabular-nums text-slate-500">--</span>
+        )}
+      </div>
+
+      <div className="h-1 w-full overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+        {loading && !summary ? (
+          <LoadingLine className="h-full w-2/3" />
+        ) : (
+          <motion.div
+            className={`h-full rounded-full ${meta.barClass}`}
+            initial={false}
+            animate={{ width: `${hasData ? progress : 0}%` }}
+            transition={{ duration: reduceMotion ? 0 : 0.6, ease: 'easeOut' }}
+          />
+        )}
+      </div>
+
+      <div className="mt-auto flex w-full min-w-0 items-center justify-between gap-1">
+        {loading && !summary ? (
+          <>
+            <LoadingLine className="h-3 w-12" />
+            <LoadingLine className="h-5 w-16 rounded-full" />
+          </>
+        ) : hasData ? (
+          <>
+            <span className="whitespace-nowrap text-[10px] text-slate-400">
+              Eff {Math.round(Number(data.efficiencyPct) || 0)}%
+            </span>
+            <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-1.5 py-0.5 text-[9px] font-medium ${statusClass}`}>
+              <span className="h-1 w-1 rounded-full bg-current" aria-hidden="true" />
+              {status}
+            </span>
+          </>
+        ) : (
+          <span className="mx-auto whitespace-nowrap text-[10px] text-slate-500">
+            {error ? 'Live data unavailable' : 'Waiting for live data'}
+          </span>
+        )}
+      </div>
+    </article>
+  );
+}
+
+function formatUpdatedAt(updatedAt, now) {
+  if (!updatedAt) return '--';
+  const seconds = Math.max(0, Math.floor((now - new Date(updatedAt).getTime()) / 1000));
+  if (!Number.isFinite(seconds)) return '--';
+  if (seconds < 60) return `${seconds}s ago`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
+  return `${Math.floor(seconds / 3600)}h ago`;
+}
+
+function LiveHub({ summary, loading, error, now, pulse, reduceMotion }) {
+  const totals = summary?.totals;
+  const output = Number(totals?.outputMW) || 0;
+  const capacity = Number(totals?.capacityMW) || 0;
+  const utilization = capacity > 0 ? Math.min(100, Math.max(0, (output / capacity) * 100)) : 0;
+  const balance = Number(totals?.balanceMW) || 0;
+  const dataSource = summary?.dataSource === 'open-meteo'
+    ? 'Open-Meteo + physics model'
+    : 'Simulated fallback';
+  const showSkeleton = loading && !summary;
+
+  return (
+    <div
+      className="relative z-10 w-full min-w-0 rounded-2xl border border-emerald-400/30 bg-slate-950 px-4 py-4 text-center shadow-[0_0_45px_rgba(16,185,129,0.12)] sm:px-5 md:min-w-[320px] md:max-w-md"
+    >
+      {pulse && !reduceMotion && (
+        <motion.span
+          key={pulse.id}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 rounded-2xl border"
+          style={{ borderColor: `${pulse.color}99`, boxShadow: `0 0 24px ${pulse.color}55` }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: [0, 0.8, 0] }}
+          transition={{ duration: 0.65, ease: 'easeInOut' }}
+        />
+      )}
+      <Network className="mx-auto h-6 w-6 text-emerald-400" aria-hidden="true" />
+      <p className="mt-1 text-lg font-bold text-white">UrjaSetu</p>
+      <p className="text-xs text-slate-400">Unified Grid</p>
+
+      <div className="mt-4">
+        {showSkeleton ? (
+          <LoadingLine className="mx-auto h-8 w-40" />
+        ) : totals ? (
+          <p aria-live="polite" aria-atomic="true" className="whitespace-nowrap text-[clamp(1.5rem,3vw,2.1rem)] font-semibold leading-none tabular-nums text-white">
+            {output.toFixed(1)} MW
+          </p>
+        ) : (
+          <p aria-live="polite" className="whitespace-nowrap text-[clamp(1.5rem,3vw,2.1rem)] font-semibold leading-none tabular-nums text-slate-500">-- MW</p>
+        )}
+        <p className="mt-2 whitespace-nowrap text-xs text-slate-400">
+          {showSkeleton
+            ? 'Loading grid totals...'
+            : totals
+            ? `of ${capacity.toFixed(1)} MW capacity`
+            : 'of -- MW capacity'}
+        </p>
+        <div className="mx-auto mt-3 h-1.5 max-w-sm overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+          {showSkeleton ? (
+            <LoadingLine className="h-full w-2/3" />
+          ) : (
+            <motion.div
+              className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400"
+              initial={false}
+              animate={{ width: `${utilization}%` }}
+              transition={{ duration: reduceMotion ? 0 : 0.65, ease: 'easeOut' }}
+            />
+          )}
+        </div>
+      </div>
+
+      <div className="mt-4 grid grid-cols-2 gap-2 text-left">
+        {[
+          ['Demand', totals ? `${Number(totals.demandMW).toFixed(1)} MW` : '-- MW', 'text-white'],
+          ['Balance', totals ? `${balance >= 0 ? '+' : ''}${balance.toFixed(1)} MW` : '-- MW', balance >= 0 ? 'text-emerald-300' : 'text-rose-300'],
+          ['Fleet efficiency', totals ? `${Number(totals.efficiencyPct).toFixed(1)}%` : '--%', 'text-white'],
+          ['Sources online', totals ? `${totals.sourcesOnline}/${totals.sourcesTotal}` : '--/--', 'text-white'],
+        ].map(([label, value, tone]) => (
+          <div key={label} className="min-w-0 rounded-xl border border-white/[0.07] bg-white/[0.03] p-2 text-left">
+            <p className="truncate text-[9px] uppercase tracking-wide text-slate-500">{label}</p>
+            {showSkeleton ? (
+              <LoadingLine className="mt-1.5 h-4 w-3/4" />
+            ) : (
+              <p className={`mt-1 whitespace-nowrap text-xs font-semibold tabular-nums ${tone}`}>{value}</p>
+            )}
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-[9px] text-slate-500">
+        <span className="whitespace-nowrap">
+          Grid {totals ? `${Number(totals.frequencyHz).toFixed(2)} Hz` : '-- Hz'}
+        </span>
+        <span aria-hidden="true">-</span>
+        <span className="whitespace-nowrap">Updated {formatUpdatedAt(summary?.updatedAt, now)}</span>
+        <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 whitespace-nowrap text-slate-400">
+          {showSkeleton ? 'Loading source...' : summary ? dataSource : 'Live data unavailable'}
+        </span>
+      </div>
+      {!summary && error && (
+        <p className="mt-2 text-[10px] text-slate-500">Live data unavailable</p>
+      )}
+    </div>
+  );
+}
 
 function SourceRow({ source, index }) {
   const [imageFailed, setImageFailed] = useState(false);
@@ -180,14 +415,32 @@ export default function RenewableShowcase() {
   const pulseTimeoutRef = useRef(null);
   const pulseIdRef = useRef(0);
   const diagramWasInViewRef = useRef(false);
+  const previousOutputsRef = useRef(null);
   const [connectorLayout, setConnectorLayout] = useState({ width: 0, height: 0, paths: [], mobilePath: null });
   const [connectorPlayKey, setConnectorPlayKey] = useState(0);
   const [diagramEntered, setDiagramEntered] = useState(false);
   const [isDesktop, setIsDesktop] = useState(false);
   const [hubPulse, setHubPulse] = useState(null);
+  const [connectorPulses, setConnectorPulses] = useState([]);
+  const [documentVisible, setDocumentVisible] = useState(
+    () => typeof document === 'undefined' || !document.hidden
+  );
+  const [now, setNow] = useState(Date.now());
   const inView = useInView(diagramRef, { amount: 0.3 });
   const outOfResetZone = !useInView(diagramRef, { amount: 0, margin: '-10% 0px' });
-  const active = inView && !reduceMotion;
+  const { data: summary, loading: summaryLoading, error: summaryError, updatedAt } =
+    usePublicSummary();
+  const active = inView && documentVisible && !reduceMotion;
+
+  useEffect(() => {
+    const updateVisibility = () => setDocumentVisible(!document.hidden);
+    document.addEventListener('visibilitychange', updateVisibility);
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => {
+      document.removeEventListener('visibilitychange', updateVisibility);
+      window.clearInterval(timer);
+    };
+  }, []);
 
   useEffect(() => {
     if (inView && !diagramWasInViewRef.current) {
@@ -243,12 +496,33 @@ export default function RenewableShowcase() {
 
   useEffect(() => () => clearTimeout(pulseTimeoutRef.current), []);
 
-  const pulseHub = (color) => {
-    setHubPulse({ color, id: pulseIdRef.current + 1 });
-    pulseIdRef.current += 1;
-    clearTimeout(pulseTimeoutRef.current);
-    pulseTimeoutRef.current = setTimeout(() => setHubPulse(null), 400);
-  };
+  useEffect(() => {
+    if (!summary) return;
+    const outputs = Object.fromEntries(
+      SOURCES.map((source) => [source.type, Number(summary.sources?.[source.type]?.outputMW) || 0])
+    );
+    if (previousOutputsRef.current && !reduceMotion) {
+      const changed = SOURCES.filter(
+        (source) => previousOutputsRef.current[source.type] !== outputs[source.type]
+      );
+      if (changed.length > 0) {
+        const pulses = changed.map((source) => ({
+          type: source.type,
+          color: SOURCE_META[source.type].color,
+          id: ++pulseIdRef.current,
+        }));
+        setConnectorPulses(pulses);
+        setHubPulse(pulses[pulses.length - 1]);
+        clearTimeout(pulseTimeoutRef.current);
+        pulseTimeoutRef.current = setTimeout(() => {
+          setConnectorPulses([]);
+          setHubPulse(null);
+        }, 900);
+      }
+    }
+    previousOutputsRef.current = outputs;
+  }, [reduceMotion, summary]);
+
   const desktopActive = active && isDesktop;
   const mobileActive = active && !isDesktop;
 
@@ -317,21 +591,19 @@ export default function RenewableShowcase() {
         <div ref={diagramRef} className="relative mt-8">
           <div ref={sourceGridRef} className="relative z-10 grid grid-cols-2 gap-3 md:grid-cols-4">
             {SOURCES.map((source) => {
-              const Icon = source.icon;
-              const meta = SOURCE_META[source.type];
               return (
-                <div
+                <LiveSourceData
                   key={source.type}
-                  ref={(element) => {
+                  cardRef={(element) => {
                     sourceCardRefs.current[SOURCES.indexOf(source)] = element;
                   }}
-                  className="flex flex-col items-center gap-2 rounded-2xl border border-slate-800 bg-slate-950/70 p-4"
-                >
-                  <div className="flex h-12 w-12 items-center justify-center rounded-xl" style={{ backgroundColor: `${meta.color}18`, color: meta.color }}>
-                    <Icon className="h-6 w-6" />
-                  </div>
-                  <span className="text-xs font-semibold text-slate-300">{meta.label}</span>
-                </div>
+                  source={source}
+                  summary={summary}
+                  updatedAt={updatedAt}
+                  loading={summaryLoading}
+                  error={summaryError}
+                  now={now}
+                />
               );
             })}
           </div>
@@ -365,46 +637,59 @@ export default function RenewableShowcase() {
                         active={desktopActive}
                         delay={index * 0.25}
                         reducedMotion={reduceMotion}
-                        onArrive={() => pulseHub(SOURCE_META[source.type].color)}
                       />
                     );
                   })}
                 </g>
               )}
+              {connectorPulses.map((pulse) => {
+                const sourceIndex = SOURCES.findIndex((source) => source.type === pulse.type);
+                const path = isDesktop
+                  ? connectorLayout.paths[sourceIndex]
+                  : connectorLayout.mobilePath;
+                if (!path) return null;
+                return (
+                  <motion.circle
+                    key={pulse.id}
+                    aria-hidden="true"
+                    r="3"
+                    fill={pulse.color}
+                    style={{
+                      offsetPath: `path("${path.d}")`,
+                      offsetDistance: '0%',
+                      offsetAnchor: 'center',
+                      filter: `drop-shadow(0 0 5px ${pulse.color})`,
+                    }}
+                    initial={{ opacity: 1 }}
+                    animate={{ offsetDistance: '100%', opacity: 0 }}
+                    transition={{ duration: 0.85, ease: 'linear' }}
+                  />
+                );
+              })}
               <MobileConnector
                 d={connectorLayout.mobilePath.d}
                 colors={SOURCES.map((source) => SOURCE_META[source.type].color)}
                 active={mobileActive}
                 entered={diagramEntered}
                 reducedMotion={reduceMotion}
-                onArrive={pulseHub}
               />
             </svg>
           )}
 
-          <div className="mx-auto mt-6 max-w-md md:mt-40">
-            <motion.div
-              ref={hubRef}
-              className="relative z-10 rounded-2xl border bg-slate-950 px-5 py-5 text-center"
-              style={{ borderColor: 'rgba(52,211,153,0.3)', boxShadow: '0 0 45px rgba(16,185,129,0.12)' }}
-            >
-              {hubPulse && (
-                <motion.span
-                  key={hubPulse.id}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 rounded-2xl border"
-                  style={{ borderColor: `${hubPulse.color}99`, boxShadow: `0 0 24px ${hubPulse.color}55` }}
-                  initial={{ opacity: 0, scale: 0.98 }}
-                  animate={{ opacity: [0, 0.85, 0], scale: [0.98, 1, 1.02] }}
-                  transition={{ duration: 0.4, ease: 'easeInOut' }}
-                />
-              )}
-              <Network className="mx-auto h-7 w-7 text-emerald-400" aria-hidden="true" />
-              <p className="mt-2 text-lg font-bold text-white">UrjaSetu</p>
-              <p className="mt-1 text-xs text-slate-400">Unified Dashboard</p>
-            </motion.div>
+          <div ref={hubRef} className="relative z-10 mx-auto mt-6 flex w-full max-w-md justify-center md:mt-40">
+            <LiveHub
+              summary={summary}
+              loading={summaryLoading}
+              error={summaryError}
+              now={now}
+              pulse={hubPulse}
+              reduceMotion={reduceMotion}
+            />
           </div>
         </div>
+        <p className="mt-5 text-center text-xs text-slate-400">
+          Live estimates from weather data and a physics model. Not SCADA telemetry.
+        </p>
 
         <div className="mt-7 flex flex-wrap justify-center gap-2.5">
           {FEATURES.map(({ label, icon: Icon }) => (
