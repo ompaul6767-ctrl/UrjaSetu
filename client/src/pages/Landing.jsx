@@ -59,11 +59,14 @@ export default function Landing() {
   useEffect(() => {
     let active = true;
     const timeouts = [];
-    let retryTimeout;
+    let healthRetryTimeout;
+    let statusSequenceStarted = false;
     const schedule = (callback, delay) => {
       timeouts.push(window.setTimeout(callback, delay));
     };
     const showStatusSequence = () => {
+      if (statusSequenceStarted) return;
+      statusSequenceStarted = true;
       setShowGridStatus(true);
       schedule(() => setShowGridStatus(false), 3000);
       schedule(() => setShowGridStatus(true), 4000);
@@ -78,30 +81,24 @@ export default function Landing() {
           setHealth(data);
           if (data?.status === 'ok' && data?.database === 'connected') {
             showStatusSequence();
+            return;
           }
         }
-      } catch {
-        // Retry once after 3s in case Render free instance is waking from cold start
-        retryTimeout = window.setTimeout(async () => {
-          if (!active) return;
-          try {
-            const { data } = await api.get('/health');
-            if (active) {
-              setHealth(data);
-              if (data?.status === 'ok' && data?.database === 'connected') {
-                showStatusSequence();
-              }
-            }
-          } catch {
-            if (active) setHealth({ status: 'offline' });
-          }
-        }, 3000);
+      } catch (error) {
+        if (!active) return;
+        setHealth({ status: 'offline' });
+        if (import.meta.env.DEV) {
+          console.error('[Homepage health] Request failed; retrying:', error);
+        }
+      }
+      if (active) {
+        healthRetryTimeout = window.setTimeout(checkHealth, 3000);
       }
     };
     checkHealth();
     return () => {
       active = false;
-      window.clearTimeout(retryTimeout);
+      window.clearTimeout(healthRetryTimeout);
       timeouts.forEach((timeout) => window.clearTimeout(timeout));
     };
   }, []);
